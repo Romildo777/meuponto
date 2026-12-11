@@ -26,6 +26,7 @@
     --bad:#f28b78; --bad-soft:#3a221e; --shadow:none;
   } }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 var(--sans); -webkit-text-size-adjust:100%; -webkit-font-smoothing:antialiased; }
   .wrap { max-width:760px; margin:0 auto; padding:24px 16px 48px; padding-top:max(24px, env(safe-area-inset-top)); }
   .num { font-variant-numeric:tabular-nums; }
@@ -71,6 +72,14 @@
   .step-d { font-size:12px; color:var(--mut); }
   .step-h { font:400 18px var(--serif); text-align:right; }
   .done.badstep .step-d { color:var(--bad); }
+  .duo { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
+  .duo > div { background:var(--sunk); border:1px solid var(--line); border-radius:14px; padding:12px; }
+  .duo .q { font-size:12px; color:var(--mut); }
+  .duo .h { font:400 24px/1.15 var(--serif); margin:4px 0 3px; }
+  .duo .s { font-size:12px; font-weight:600; }
+  .duo .s.ok { color:var(--ok); } .duo .s.warn { color:var(--warn); } .duo .s.bad { color:var(--bad); } .duo .s.acc { color:var(--acc); }
+  .duo > div.on { border-color:var(--tone, var(--acc)); box-shadow:0 0 0 3px var(--tone-soft, var(--acc-soft)); }
+  @media (max-width:370px) { .duo .h { font-size:20px; } }
   .hoje-nota { font-size:12px; color:var(--mut); margin:14px 0 0; }
 
   /* Resumo do mês */
@@ -149,6 +158,7 @@
       <span class="status num" id="h-status"></span>
       <div class="bar" id="h-bar"><i id="h-fill"></i></div>
       <div class="bar-legend num" id="h-legend"></div>
+      <div class="duo num" id="h-duo" hidden></div>
       <ul class="steps" id="h-steps"></ul>
       <p class="hoje-nota">Saída para o intervalo: no máximo 6h depois da entrada. Intervalo: de 1h a 2h. As batidas chegam por e-mail e são conferidas de hora em hora.</p>
     </section>
@@ -295,7 +305,7 @@
     box.hidden = false;
     txt('h-dia', 'Hoje · ' + SEMANA[dow] + ' ' + ag.data.slice(8, 10) + '/' + ag.data.slice(5, 7));
     txt('h-atual', 'trajeto de 13 min');
-    $('h-bar').hidden = true; $('h-legend').hidden = true;
+    $('h-bar').hidden = true; $('h-legend').hidden = true; $('h-duo').hidden = true;
     var st = $('h-steps'); st.textContent = '';
     if (p.alvo === null) {
       tom('warn'); txt('h-lbl', 'Entrada de sábado'); txt('h-big', '—');
@@ -361,12 +371,28 @@
     if (marca) { var mk = el('span', 'mark'); mk.style.left = (marca * 100) + '%'; bar.appendChild(mk); }
     var lg = $('h-legend'); lg.textContent = ''; legenda.forEach(function (x) { lg.appendChild(el('span', '', x)); });
 
+    // Os dois horários de sair de casa no intervalo, sempre visíveis.
+    var duo = $('h-duo'); duo.textContent = '';
+    duo.hidden = !(S !== undefined && V === undefined);
+    if (!duo.hidden) {
+      var a = Vmin - TRAJETO, z = Vmax - TRAJETO;
+      var s1 = agora < a ? ['em ' + dur(a - agora), 'acc'] : ['já pode sair ✓', 'ok'];
+      var s2 = agora < a ? ['no máximo', ''] : agora <= z ? ['faltam ' + dur(z - agora), 'warn'] : ['passou há ' + dur(agora - z), 'bad'];
+      [['Sair de casa · 1h', a, 'volta a partir de ' + hms(Vmin).slice(0, 5), s1, agora < a],
+       ['Sair de casa · 2h', z, 'volta até ' + hms(Vmax).slice(0, 5), s2, agora >= a]].forEach(function (c) {
+        var d = el('div', c[4] ? 'on' : '');
+        d.appendChild(el('div', 'q', c[0])); d.appendChild(el('div', 'h', hms(c[1])));
+        d.appendChild(el('div', 'note', c[2])); d.appendChild(el('div', 's ' + c[3][1], c[3][0]));
+        duo.appendChild(d);
+      });
+    }
+
     var st = $('h-steps'); st.textContent = '';
     st.appendChild(passo('Entrada', 'batida registrada', hms(E), 'done'));
     if (S === undefined) st.appendChild(passo('Saída para o intervalo', 'até ' + hms(L), '—', 'now'));
     else st.appendChild(passo('Saída para o intervalo', S <= L ? 'dentro do limite (' + hms(L) + ')' : 'passou ' + dur(S - L) + ' do limite', hms(S), S <= L ? 'done' : 'done badstep'));
     if (S === undefined) st.appendChild(passo('Volta do intervalo', 'entre 1h e 2h depois da saída', '—', ''));
-    else if (V === undefined) st.appendChild(passo('Volta do intervalo', 'entre ' + hms(Vmin) + ' e ' + hms(Vmax) + ' · sair de casa ' + hms(Vmin - TRAJETO).slice(0, 5) + '–' + hms(Vmax - TRAJETO).slice(0, 5), '—', 'now'));
+    else if (V === undefined) st.appendChild(passo('Volta do intervalo', 'entre ' + hms(Vmin) + ' e ' + hms(Vmax), '—', 'now'));
     else { var dv = V - S, ok2 = dv >= 3600 && dv <= 7200;
       st.appendChild(passo('Volta do intervalo', 'intervalo de ' + dur(dv) + (ok2 ? '' : ' — fora da regra'), hms(V), ok2 ? 'done' : 'done badstep')); }
   }
