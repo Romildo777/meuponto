@@ -273,7 +273,10 @@
   var TRAJETO = 13 * 60; // de casa até o trabalho
   var DESCANSO = 11 * 3600; // entre o fim de um turno e o início do outro
   // Horário de entrada: ter–qui 13:00 (máx. 13:30), sex 14:00, sáb = 11h depois da saída de sexta.
+  // Até 15/12/2026 a folga era só domingo: a segunda 14/12/2026 é dia de trabalho (como ter–qui).
+  var SEGUNDAS_DE_TRABALHO = ['2026-12-14'];
   function planoEntrada(data, dow) {
+    if (dow === 1 && SEGUNDAS_DE_TRABALHO.indexOf(data) >= 0) dow = 2;
     if (dow < 2 || dow > 6) return null;
     var p = { alvo: dow === 5 ? 14 * 3600 : 13 * 3600, max: dow <= 4 ? 13.5 * 3600 : null, R: null, saidaOntem: null };
     var ontem = new Date(Date.parse(data + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
