@@ -122,9 +122,18 @@ def calcular(cfg):
                 "noturno": "" if r["aberto"] or not r["not_red"] else fmt(r["not_red"]),
             } for r in reversed(rs)],
         })
+    # Última saída (com segundos) para o painel calcular as 11h de descanso.
+    ult_saida, ult_dia = None, None
+    for d in dias:
+        bt = d["batidas"]
+        if len(bt) >= 2 and len(bt) != 3:
+            dia = dt.date.fromisoformat(d["data"])
+            if minutos(bt[-1]) < minutos(bt[0]):
+                dia += dt.timedelta(days=1)
+            ult_saida, ult_dia = f"{dia.isoformat()}T{bt[-1]}", d["data"]
     agora = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3)))
     return {"atualizado": agora.strftime("%d/%m/%Y às %H:%M"), "meses": resumo,
-            "salario": brl(cfg["salario"])}
+            "salario": brl(cfg["salario"]), "ultima_saida": ult_saida, "ultima_saida_dia": ult_dia}
 
 
 def criptografar(obj, senha):

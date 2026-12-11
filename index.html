@@ -270,16 +270,60 @@
     li.appendChild(mid); li.appendChild(el('div', 'step-h num', hora));
     return li;
   }
+  var TRAJETO = 13 * 60; // de casa até o trabalho
+  var DESCANSO = 11 * 3600; // entre o fim de um turno e o início do outro
+  // Horário de entrada: ter–qui 13:00 (máx. 13:30), sex 14:00, sáb = 11h depois da saída de sexta.
+  function planoEntrada(data, dow) {
+    if (dow < 2 || dow > 6) return null;
+    var p = { alvo: dow === 5 ? 14 * 3600 : 13 * 3600, max: dow <= 4 ? 13.5 * 3600 : null, R: null, saidaOntem: null };
+    var ontem = new Date(Date.parse(data + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+    if (dados && dados.ultima_saida && dados.ultima_saida_dia === ontem) {
+      var t = Date.parse(dados.ultima_saida + 'Z'), zero = Date.parse(data + 'T00:00:00Z');
+      p.R = Math.round((t - zero) / 1000) + DESCANSO; p.saidaOntem = dados.ultima_saida.slice(11);
+    }
+    if (dow === 6) { p.alvo = p.R; p.max = null; }
+    else if (p.R !== null && p.R > p.alvo) p.alvo = p.R;
+    return p;
+  }
+  function pintarAntes(ag) {
+    var box = $('hoje'), dow = new Date(ag.data + 'T12:00:00Z').getUTCDay();
+    var p = planoEntrada(ag.data, dow);
+    if (!p || ag.s < 6 * 3600 || (p.alvo !== null && ag.s > (p.max || p.alvo) + 3 * 3600)) { box.hidden = true; return; }
+    box.hidden = false;
+    txt('h-dia', 'Hoje · ' + SEMANA[dow] + ' ' + ag.data.slice(8, 10) + '/' + ag.data.slice(5, 7));
+    txt('h-atual', 'trajeto de 13 min');
+    $('h-bar').hidden = true; $('h-legend').hidden = true;
+    var st = $('h-steps'); st.textContent = '';
+    if (p.alvo === null) {
+      tom('warn'); txt('h-lbl', 'Entrada de sábado'); txt('h-big', '—');
+      txt('h-status', 'sem a batida de saída de ontem — confira as 11h de descanso');
+      st.appendChild(passo('Entrada', '11h depois da saída de sexta', '—', 'now'));
+      return;
+    }
+    var sair = p.alvo - TRAJETO, ate = p.max || p.alvo, t, status;
+    if (ag.s < sair) { status = 'faltam ' + dur(sair - ag.s) + ' · entrada às ' + hms(p.alvo); t = sair - ag.s <= 15 * 60 ? 'warn' : 'acc'; }
+    else if (ag.s <= ate - TRAJETO) { status = 'saia agora — entrada ' + (p.max ? 'no máximo às ' + hms(p.max) : 'às ' + hms(p.alvo)); t = 'warn'; }
+    else if (ag.s <= ate) { status = 'vai chegar depois de ' + hms(ate); t = 'bad'; }
+    else { status = 'passou de ' + hms(ate) + ' — se já bateu, o e-mail não chegou'; t = 'bad'; }
+    tom(t);
+    txt('h-lbl', dow === 6 ? 'Saia de casa às (não antes)' : 'Saia de casa até');
+    txt('h-big', hms(sair)); txt('h-status', status);
+    var det = dow === 6 ? 'a partir de ' + hms(p.alvo) + ' (11h depois da saída às ' + p.saidaOntem + ')'
+      : (p.max ? 'às ' + hms(p.alvo) + ', no máximo ' + hms(p.max) : 'às ' + hms(p.alvo)) + (p.R !== null && p.R === p.alvo ? ' (11h de descanso)' : '');
+    st.appendChild(passo('Sair de casa', '13 min até o trabalho' + (p.max ? ' · no máximo ' + hms(p.max - TRAJETO) : ''), hms(sair), 'now'));
+    st.appendChild(passo('Entrada', det, hms(p.alvo), ''));
+    st.appendChild(passo('Saída para o intervalo', 'até 6h depois da entrada', '—', ''));
+    if (p.max && p.R !== null && p.R > p.max) st.appendChild(passo('Atenção', '11h de descanso só fecham às ' + hms(p.R), '!', 'done badstep'));
+  }
   function pintarHoje() {
     var box = $('hoje'), ag = agoraBR();
-    if (!hoje || !hoje.batidas || !hoje.batidas.length) { box.hidden = true; return; }
     // O turno passa da meia-noite: até 05:59 ainda vale o painel de ontem.
     var ontem = new Date(Date.parse(ag.data + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
-    var agora;
-    if (hoje.data === ag.data) agora = ag.s;
-    else if (hoje.data === ontem && ag.s < 6 * 3600) agora = ag.s + 86400;
-    else { box.hidden = true; return; }
-    box.hidden = false;
+    var agora, tem = hoje && hoje.batidas && hoje.batidas.length;
+    if (tem && hoje.data === ag.data) agora = ag.s;
+    else if (tem && hoje.data === ontem && ag.s < 6 * 3600) agora = ag.s + 86400;
+    else { pintarAntes(ag); return; }
+    box.hidden = false; $('h-bar').hidden = false; $('h-legend').hidden = false;
     var dd = new Date(hoje.data + 'T12:00:00Z');
     txt('h-dia', 'Hoje · ' + SEMANA[dd.getUTCDay()] + ' ' + hoje.data.slice(8, 10) + '/' + hoje.data.slice(5, 7));
     txt('h-atual', 'batidas até ' + hoje.atualizado.slice(-5));
@@ -295,8 +339,10 @@
       else { status = 'limite passou há ' + dur(-f) + ' — se já bateu, o e-mail não chegou'; t = 'bad'; }
       pct = (agora - E) / (6 * 3600); legenda = [hms(E).slice(0, 5) + ' entrada', '6h · ' + hms(L).slice(0, 5)];
     } else if (V === undefined) {
-      if (agora < Vmin) { lbl = 'Pode voltar a partir de'; big = hms(Vmin); status = 'em ' + dur(Vmin - agora) + ' · máximo às ' + hms(Vmax); t = 'acc'; }
-      else if (agora <= Vmax) { lbl = 'Volte do intervalo até'; big = hms(Vmax); status = 'faltam ' + dur(Vmax - agora); t = 'warn'; }
+      var cMin = Vmin - TRAJETO, cMax = Vmax - TRAJETO;
+      if (agora < cMin) { lbl = 'Saia de casa entre'; big = hms(cMin).slice(0, 5) + ' e ' + hms(cMax).slice(0, 5); status = 'pode sair em ' + dur(cMin - agora) + ' · no máximo às ' + hms(cMax); t = 'acc'; }
+      else if (agora <= cMax) { lbl = 'Saia de casa até'; big = hms(cMax); status = 'faltam ' + dur(cMax - agora) + ' · volta até ' + hms(Vmax); t = 'warn'; }
+      else if (agora <= Vmax) { lbl = 'Volte do intervalo até'; big = hms(Vmax); status = 'saia agora — faltam ' + dur(Vmax - agora); t = 'bad'; }
       else { lbl = 'Volta do intervalo — limite era'; big = hms(Vmax); status = 'passou há ' + dur(agora - Vmax) + ' — se já voltou, o e-mail não chegou'; t = 'bad'; }
       pct = (agora - S) / 7200; marca = 0.5; legenda = [hms(S).slice(0, 5) + ' saída', '1h · ' + hms(Vmin).slice(0, 5), '2h · ' + hms(Vmax).slice(0, 5)];
     } else {
@@ -317,7 +363,7 @@
     if (S === undefined) st.appendChild(passo('Saída para o intervalo', 'até ' + hms(L), '—', 'now'));
     else st.appendChild(passo('Saída para o intervalo', S <= L ? 'dentro do limite (' + hms(L) + ')' : 'passou ' + dur(S - L) + ' do limite', hms(S), S <= L ? 'done' : 'done badstep'));
     if (S === undefined) st.appendChild(passo('Volta do intervalo', 'entre 1h e 2h depois da saída', '—', ''));
-    else if (V === undefined) st.appendChild(passo('Volta do intervalo', 'entre ' + hms(Vmin) + ' e ' + hms(Vmax), '—', 'now'));
+    else if (V === undefined) st.appendChild(passo('Volta do intervalo', 'entre ' + hms(Vmin) + ' e ' + hms(Vmax) + ' · sair de casa ' + hms(Vmin - TRAJETO).slice(0, 5) + '–' + hms(Vmax - TRAJETO).slice(0, 5), '—', 'now'));
     else { var dv = V - S, ok2 = dv >= 3600 && dv <= 7200;
       st.appendChild(passo('Volta do intervalo', 'intervalo de ' + dur(dv) + (ok2 ? '' : ' — fora da regra'), hms(V), ok2 ? 'done' : 'done badstep')); }
   }
