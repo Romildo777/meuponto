@@ -72,14 +72,16 @@
   .step-d { font-size:12px; color:var(--mut); }
   .step-h { font:400 18px var(--serif); text-align:right; }
   .done.badstep .step-d { color:var(--bad); }
-  .duo { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
-  .duo > div { background:var(--sunk); border:1px solid var(--line); border-radius:14px; padding:12px; }
-  .duo .q { font-size:12px; color:var(--mut); }
-  .duo .h { font:400 24px/1.15 var(--serif); margin:4px 0 3px; }
-  .duo .s { font-size:12px; font-weight:600; }
+  .duo { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-top:16px; }
+  .duo > div { background:var(--sunk); border:1px solid var(--line); border-radius:14px; padding:10px; min-width:0; }
+  .duo .q { font-size:11.5px; color:var(--mut); }
+  .duo .h { font:400 19px/1.15 var(--serif); margin:4px 0 3px; white-space:nowrap; }
+  .duo .note { font-size:11px; }
+  .duo .s { font-size:11.5px; font-weight:600; margin-top:2px; }
+  .duo .s.mut { color:var(--mut); font-weight:500; }
   .duo .s.ok { color:var(--ok); } .duo .s.warn { color:var(--warn); } .duo .s.bad { color:var(--bad); } .duo .s.acc { color:var(--acc); }
   .duo > div.on { border-color:var(--tone, var(--acc)); box-shadow:0 0 0 3px var(--tone-soft, var(--acc-soft)); }
-  @media (max-width:370px) { .duo .h { font-size:20px; } }
+  @media (max-width:370px) { .duo .h { font-size:16px; } .duo > div { padding:9px 8px; } }
   .hoje-nota { font-size:12px; color:var(--mut); margin:14px 0 0; }
 
   /* Resumo do mês */
@@ -375,11 +377,15 @@
     var duo = $('h-duo'); duo.textContent = '';
     duo.hidden = !(S !== undefined && V === undefined);
     if (!duo.hidden) {
-      var a = Vmin - TRAJETO, z = Vmax - TRAJETO;
+      var a = Vmin - TRAJETO, m = S + 5400 - TRAJETO, z = Vmax - TRAJETO;
       var s1 = agora < a ? ['em ' + dur(a - agora), 'acc'] : ['já pode sair ✓', 'ok'];
-      var s2 = agora < a ? ['no máximo', ''] : agora <= z ? ['faltam ' + dur(z - agora), 'warn'] : ['passou há ' + dur(agora - z), 'bad'];
-      [['Sair de casa · 1h', a, 'volta a partir de ' + hms(Vmin).slice(0, 5), s1, agora < a],
-       ['Sair de casa · 2h', z, 'volta até ' + hms(Vmax).slice(0, 5), s2, agora >= a]].forEach(function (c) {
+      var s3 = agora < m ? ['em ' + dur(m - agora), 'acc'] : ['já pode sair ✓', 'ok'];
+      var s2 = agora < m ? ['no máximo', 'mut'] : agora <= z ? ['faltam ' + dur(z - agora), 'warn'] : ['passou há ' + dur(agora - z), 'bad'];
+      // Destaque no próximo horário que vai chegar.
+      var prox = agora < a ? 0 : agora < m ? 1 : 2;
+      [['Sair · 1h', a, 'volta ' + hms(Vmin).slice(0, 5), s1, prox === 0],
+       ['Sair · 1h30', m, 'volta ' + hms(S + 5400).slice(0, 5), s3, prox === 1],
+       ['Sair · 2h', z, 'volta até ' + hms(Vmax).slice(0, 5), s2, prox === 2]].forEach(function (c) {
         var d = el('div', c[4] ? 'on' : '');
         d.appendChild(el('div', 'q', c[0])); d.appendChild(el('div', 'h', hms(c[1])));
         d.appendChild(el('div', 'note', c[2])); d.appendChild(el('div', 's ' + c[3][1], c[3][0]));
