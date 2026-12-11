@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meu ponto">
+<meta name="theme-color" content="#16181d">
+<title>Meu ponto</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --fg:#1c1c1a; --mut:#6b6a66; --line:#e4e2dc; --ok:#2f7d4f; --bad:#b3412f; --acc:#3b5bdb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16181d; --card:#20232a; --fg:#f1f0ec; --mut:#a3a29c; --line:#30333b; --ok:#6cc58f; --bad:#f08a76; --acc:#8ea6ff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust:100%; }
+  .wrap { max-width:720px; margin:0 auto; padding:20px 16px 40px; padding-top:max(20px, env(safe-area-inset-top)); }
+  h1 { font:600 26px/1.2 Georgia, "Times New Roman", serif; margin:0 0 4px; }
+  .sub { color:var(--mut); font-size:14px; margin:0 0 16px; }
+  .lede { margin:0 0 18px; }
+  .lede b { font-weight:600; }
+  select { font-size:16px; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--fg); margin-bottom:14px; }
+  h2 { font-size:15px; font-weight:600; margin:22px 0 8px; color:var(--mut); text-transform:uppercase; letter-spacing:.04em; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .lbl { font-size:13px; color:var(--mut); }
+  .val { font:400 26px/1.2 Georgia, "Times New Roman", serif; margin:4px 0 2px; font-variant-numeric:tabular-nums; }
+  .val.bad { color:var(--bad); }
+  .val.ok { color:var(--ok); }
+  .note { font-size:12px; color:var(--mut); }
+  table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+  th { text-align:left; font-size:12px; color:var(--mut); font-weight:600; padding:6px 4px; border-bottom:1px solid var(--line); }
+  td { padding:8px 4px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .r { text-align:right; }
+  .pos { color:var(--ok); } .neg { color:var(--bad); } .mut { color:var(--mut); }
+  .tbl { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:6px 10px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  details { margin-top:22px; font-size:13px; color:var(--mut); }
+  details ul { padding-left:18px; }
+  #login { max-width:360px; margin:12vh auto 0; text-align:center; }
+  #login input { width:100%; font-size:18px; padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--fg); margin:14px 0 10px; }
+  #login button { width:100%; font-size:17px; padding:12px; border:0; border-radius:12px; background:var(--acc); color:#fff; font-weight:600; }
+  #erro { color:var(--bad); min-height:1.4em; font-size:14px; }
+  label.lem { display:flex; gap:8px; justify-content:center; align-items:center; font-size:14px; color:var(--mut); margin-top:10px; }
+  #sair { background:none; border:0; color:var(--mut); font-size:13px; text-decoration:underline; padding:0; margin-top:24px; }
+  @media (max-width:360px) { .val { font-size:22px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <form id="login" hidden>
+    <h1>Meu ponto</h1>
+    <p class="sub">Digite a senha para ver suas horas.</p>
+    <input id="senha" type="password" autocomplete="current-password" placeholder="Senha">
+    <button type="submit">Entrar</button>
+    <label class="lem"><input type="checkbox" id="lembrar" checked style="width:auto;margin:0"> Lembrar neste aparelho</label>
+    <p id="erro"></p>
+  </form>
+
+  <main id="app" hidden>
+    <h1>Meu ponto</h1>
+    <p class="sub">Atualizado em <span id="atualizado"></span></p>
+    <select id="mes" aria-label="Mês"></select>
+    <p class="lede" id="lede"></p>
+
+    <h2>Horas</h2>
+    <div class="grid">
+      <div class="card"><div class="lbl">Horas extras</div><div class="val" id="v-extra"></div><div class="note">depois de compensar</div></div>
+      <div class="card"><div class="lbl">Horas noturnas</div><div class="val" id="v-not"></div><div class="note">relógio <span id="v-notrel"></span></div></div>
+      <div class="card"><div class="lbl">A compensar</div><div class="val" id="v-comp"></div><div class="note">minutos que faltaram</div></div>
+      <div class="card"><div class="lbl">Total trabalhado</div><div class="val" id="v-total"></div><div class="note"><span id="v-dias"></span> dias fechados</div></div>
+    </div>
+
+    <h2>Em reais (bruto)</h2>
+    <div class="grid">
+      <div class="card"><div class="lbl">Horas extras (+50%)</div><div class="val" id="r-extra"></div></div>
+      <div class="card"><div class="lbl">Adicional noturno (20%)</div><div class="val" id="r-not"></div></div>
+      <div class="card"><div class="lbl">A mais no mês</div><div class="val ok" id="r-total"></div></div>
+      <div class="card"><div class="lbl">Valor da hora</div><div class="val" id="r-hora"></div><div class="note">salário ÷ <span id="r-div"></span></div></div>
+    </div>
+
+    <h2>Dia a dia</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th class="r">Horas</th><th class="r">Saldo</th><th class="r">Noturnas</th></tr></thead>
+        <tbody id="dias"></tbody>
+      </table>
+    </div>
+
+    <details>
+      <summary>Como é calculado</summary>
+      <ul>
+        <li>Jornada (escala 5x2, EC 141/2026): 8h48 até 15/12/2026, 8h24 até 15/12/2027 e 8h depois.</li>
+        <li>Minutos a menos ficam "a compensar"; as próximas horas a mais do mês cobrem esse débito e só o que sobra é hora extra.</li>
+        <li>Horas noturnas: 22h às 5h, com a hora reduzida de 52min30s.</li>
+        <li>Valor da hora: salário ÷ 220 até 15/12/2026 e ÷ 210 depois. Valores brutos, sem DSR e antes de INSS/IR.</li>
+      </ul>
+    </details>
+    <button id="sair" type="button">Sair deste aparelho</button>
+  </main>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  var CHAVE = 'meuponto-senha';
+  var $ = function (id) { return document.getElementById(id); };
+  var dados = null;
+
+  function b64(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+
+  function abrir(senha) {
+    var p = window.PONTO, enc = new TextEncoder();
+    return crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveKey'])
+      .then(function (base) {
+        return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(p.salt), iterations: p.it, hash: 'SHA-256' },
+          base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      })
+      .then(function (key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(p.iv) }, key, b64(p.ct)); })
+      .then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); });
+  }
+
+  function txt(id, v) { $(id).textContent = v; }
+
+  function mostrar(mesId) {
+    var m = dados.meses.filter(function (x) { return x.mes === mesId; })[0] || dados.meses[0];
+    if (!m) { txt('lede', 'Nenhuma batida ainda.'); return; }
+    var lede = $('lede'); lede.textContent = '';
+    var partes = ['Em ', [m.nome], ' você trabalhou ', [m.total], ' em ', [String(m.dias)], ' dias, com ', [m.extra], ' de horas extras e ', [m.noturno], ' de horas noturnas.'];
+    partes.forEach(function (p) {
+      if (typeof p === 'string') lede.appendChild(document.createTextNode(p));
+      else { var b = document.createElement('b'); b.textContent = p[0]; lede.appendChild(b); }
+    });
+    txt('v-extra', m.extra); txt('v-not', m.noturno); txt('v-notrel', m.noturno_rel);
+    txt('v-comp', m.compensar); $('v-comp').className = 'val' + (m.tem_debito ? ' bad' : '');
+    txt('v-total', m.total); txt('v-dias', String(m.dias));
+    txt('r-extra', m.rs_extra); txt('r-not', m.rs_not); txt('r-total', m.rs_total);
+    txt('r-hora', m.hora); txt('r-div', String(m.divisor));
+    var tb = $('dias'); tb.textContent = '';
+    m.dias_lista.forEach(function (d) {
+      var tr = document.createElement('tr');
+      [[d.dia, ''], [d.entrada, ''], [d.saida, d.saida === '—' ? 'mut' : ''], [d.trab, 'r' + (d.trab === 'em aberto' ? ' mut' : '')],
+       [d.saldo, 'r' + (d.saldo_neg ? ' neg' : d.saldo_pos ? ' pos' : '')], [d.noturno, 'r']].forEach(function (c) {
+        var td = document.createElement('td'); td.textContent = c[0]; if (c[1]) td.className = c[1]; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  }
+
+  function iniciar(d) {
+    dados = d;
+    $('login').hidden = true; $('app').hidden = false;
+    txt('atualizado', d.atualizado);
+    var sel = $('mes'); sel.textContent = '';
+    d.meses.forEach(function (m) { var o = document.createElement('option'); o.value = m.mes; o.textContent = m.nome; sel.appendChild(o); });
+    sel.onchange = function () { mostrar(sel.value); };
+    mostrar(d.meses.length ? d.meses[0].mes : null);
+  }
+
+  function pedirSenha(msg) {
+    $('app').hidden = true; $('login').hidden = false; txt('erro', msg || '');
+  }
+
+  $('login').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var s = $('senha').value;
+    txt('erro', 'Abrindo…');
+    abrir(s).then(function (d) {
+      try { if ($('lembrar').checked) localStorage.setItem(CHAVE, s); } catch (x) {}
+      iniciar(d);
+    }).catch(function () { txt('erro', 'Senha errada. Tente de novo.'); });
+  });
+
+  $('sair').addEventListener('click', function () {
+    try { localStorage.removeItem(CHAVE); } catch (x) {}
+    $('senha').value = ''; pedirSenha('');
+  });
+
+  if (!window.PONTO) { pedirSenha('Os dados ainda não foram publicados.'); return; }
+  if (!window.crypto || !crypto.subtle) { pedirSenha('Este navegador não abre a página. Use o Safari.'); return; }
+  var salva = null;
+  try { salva = localStorage.getItem(CHAVE); } catch (x) {}
+  if (salva) abrir(salva).then(iniciar).catch(function () { pedirSenha(''); });
+  else pedirSenha('');
+})();
+</script>
+</body>
+</html>
