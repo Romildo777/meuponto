@@ -141,6 +141,17 @@ def gerar_hoje(data, batidas, senha, saida):
     dt.date.fromisoformat(data)
     for b in batidas:
         dt.time.fromisoformat(b)
+    try:  # se nada mudou, não regrava (evita commits à toa)
+        txt = open(saida).read()
+        p = json.loads(txt[txt.index("{"):txt.rindex("}") + 1])
+        key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=base64.b64decode(p["salt"]),
+                         iterations=p["it"]).derive(senha.encode())
+        velho = json.loads(AESGCM(key).decrypt(base64.b64decode(p["iv"]), base64.b64decode(p["ct"]), None))
+        if velho["data"] == data and velho["batidas"] == sorted(batidas):
+            print("igual")
+            return
+    except Exception:
+        pass
     agora = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3)))
     obj = {"data": data, "batidas": sorted(batidas), "atualizado": agora.strftime("%d/%m/%Y às %H:%M")}
     with open(saida, "w") as f:
