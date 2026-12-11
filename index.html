@@ -6,100 +6,184 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Meu ponto">
-<meta name="theme-color" content="#16181d">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121416" media="(prefers-color-scheme: dark)">
 <title>Meu ponto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#f6f5f2; --card:#fff; --fg:#1c1c1a; --mut:#6b6a66; --line:#e4e2dc; --ok:#2f7d4f; --bad:#b3412f; --acc:#3b5bdb; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#16181d; --card:#20232a; --fg:#f1f0ec; --mut:#a3a29c; --line:#30333b; --ok:#6cc58f; --bad:#f08a76; --acc:#8ea6ff; } }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust:100%; }
-  .wrap { max-width:720px; margin:0 auto; padding:20px 16px 40px; padding-top:max(20px, env(safe-area-inset-top)); }
-  h1 { font:600 26px/1.2 Georgia, "Times New Roman", serif; margin:0 0 4px; }
-  .sub { color:var(--mut); font-size:14px; margin:0 0 16px; }
-  .lede { margin:0 0 18px; }
-  .lede b { font-weight:600; }
-  select { font-size:16px; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--fg); margin-bottom:14px; }
-  h2 { font-size:15px; font-weight:600; margin:22px 0 8px; color:var(--mut); text-transform:uppercase; letter-spacing:.04em; }
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
-  .lbl { font-size:13px; color:var(--mut); }
-  .val { font:400 26px/1.2 Georgia, "Times New Roman", serif; margin:4px 0 2px; font-variant-numeric:tabular-nums; }
-  .val.bad { color:var(--bad); }
-  .val.ok { color:var(--ok); }
+  :root {
+    --bg:#f3efe6; --card:#fffdf8; --sunk:#f7f3ea; --fg:#1d1b16; --mut:#78736a; --line:#e6dfd1;
+    --acc:#2f5d50; --acc-soft:#e3ece6; --ok:#2e7a4d; --ok-soft:#e2f0e6; --warn:#a8660f; --warn-soft:#fbeed8;
+    --bad:#b23b2a; --bad-soft:#f9e1dc; --shadow:0 1px 2px rgba(40,30,10,.04), 0 6px 20px rgba(40,30,10,.06);
+    --serif:"Fraunces", Georgia, "Times New Roman", serif;
+    --sans:"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg:#121416; --card:#1b1e21; --sunk:#16191b; --fg:#efece4; --mut:#9c978d; --line:#2b2f34;
+    --acc:#86c9ac; --acc-soft:#1f3029; --ok:#72c993; --ok-soft:#1c2e23; --warn:#e7b459; --warn-soft:#33291a;
+    --bad:#f28b78; --bad-soft:#3a221e; --shadow:none;
+  } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 var(--sans); -webkit-text-size-adjust:100%; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:760px; margin:0 auto; padding:24px 16px 48px; padding-top:max(24px, env(safe-area-inset-top)); }
+  .num { font-variant-numeric:tabular-nums; }
+
+  /* Cabeçalho */
+  .top { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
+  .eyebrow { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--acc); margin:0 0 2px; }
+  h1 { font:600 30px/1.1 var(--serif); margin:0; letter-spacing:-.01em; }
+  .sub { color:var(--mut); font-size:13px; margin:6px 0 0; }
+  .pill-select { position:relative; }
+  .pill-select select { appearance:none; -webkit-appearance:none; font:500 14px var(--sans); padding:9px 34px 9px 14px; border-radius:999px;
+    border:1px solid var(--line); background:var(--card); color:var(--fg); box-shadow:var(--shadow); cursor:pointer; }
+  .pill-select::after { content:""; position:absolute; right:14px; top:50%; width:7px; height:7px; border-right:1.5px solid var(--mut);
+    border-bottom:1.5px solid var(--mut); transform:translateY(-70%) rotate(45deg); pointer-events:none; }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); }
+  h2 { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--mut); margin:28px 0 10px; }
+
+  /* Painel de hoje */
+  .hoje { padding:18px; margin-bottom:22px; position:relative; overflow:hidden; }
+  .hoje::before { content:""; position:absolute; inset:0 0 auto 0; height:4px; background:var(--tone, var(--acc)); }
+  .hoje-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; }
+  .hoje-head b { font-size:14px; font-weight:600; }
+  .chip { font-size:12px; color:var(--mut); background:var(--sunk); border:1px solid var(--line); padding:3px 10px; border-radius:999px; white-space:nowrap; }
+  .big-lbl { font-size:13px; color:var(--mut); }
+  .big { font:400 40px/1.1 var(--serif); letter-spacing:-.01em; margin:2px 0 4px; }
+  .big small { font-size:20px; color:var(--mut); }
+  .status { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:4px 10px; border-radius:999px;
+    background:var(--tone-soft, var(--acc-soft)); color:var(--tone, var(--acc)); }
+  .status::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .bar { position:relative; height:8px; background:var(--sunk); border:1px solid var(--line); border-radius:999px; margin:16px 0 4px; }
+  .bar i { position:absolute; inset:0 auto 0 0; border-radius:999px; background:var(--tone, var(--acc)); transition:width .6s ease; }
+  .bar .mark { position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--mut); opacity:.5; border-radius:1px; }
+  .bar-legend { display:flex; justify-content:space-between; font-size:11px; color:var(--mut); }
+  .steps { list-style:none; margin:16px 0 0; padding:0; border-top:1px solid var(--line); }
+  .steps li { display:grid; grid-template-columns:22px 1fr auto; gap:10px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); }
+  .steps li:last-child { border-bottom:0; padding-bottom:0; }
+  .dot { width:18px; height:18px; border-radius:50%; border:2px solid var(--line); display:grid; place-items:center; font-size:11px; color:#fff; }
+  .done .dot { background:var(--ok); border-color:var(--ok); }
+  .done.badstep .dot { background:var(--bad); border-color:var(--bad); }
+  .now .dot { border-color:var(--tone, var(--acc)); box-shadow:0 0 0 4px var(--tone-soft, var(--acc-soft)); }
+  .step-t { font-size:14px; font-weight:500; }
+  .step-d { font-size:12px; color:var(--mut); }
+  .step-h { font:400 18px var(--serif); text-align:right; }
+  .done.badstep .step-d { color:var(--bad); }
+  .hoje-nota { font-size:12px; color:var(--mut); margin:14px 0 0; }
+
+  /* Resumo do mês */
+  .hero { padding:20px; display:grid; gap:6px; }
+  .hero .lbl { font-size:13px; color:var(--mut); }
+  .hero .money { font:400 42px/1.05 var(--serif); color:var(--ok); letter-spacing:-.01em; }
+  .hero p { margin:6px 0 0; color:var(--fg); }
+  .hero p b { font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+  @media (min-width:640px) { .grid.g4 { grid-template-columns:repeat(4, minmax(0,1fr)); } }
+  .stat { padding:14px; }
+  .lbl { font-size:12.5px; color:var(--mut); }
+  .val { font:400 26px/1.2 var(--serif); margin:6px 0 2px; }
+  .val.bad { color:var(--bad); } .val.ok { color:var(--ok); }
   .note { font-size:12px; color:var(--mut); }
+
+  /* Tabela */
+  .tbl { padding:4px 4px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
-  th { text-align:left; font-size:12px; color:var(--mut); font-weight:600; padding:6px 4px; border-bottom:1px solid var(--line); }
-  td { padding:8px 4px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { text-align:left; font-size:11.5px; color:var(--mut); font-weight:600; letter-spacing:.04em; text-transform:uppercase; padding:10px 10px 8px; border-bottom:1px solid var(--line); }
+  td { padding:11px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  tbody tr:last-child td { border-bottom:0; }
+  td:first-child { font-weight:500; }
   .r { text-align:right; }
-  .pos { color:var(--ok); } .neg { color:var(--bad); } .mut { color:var(--mut); }
-  .tbl { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:6px 10px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
-  details { margin-top:22px; font-size:13px; color:var(--mut); }
-  details ul { padding-left:18px; }
-  #login { max-width:360px; margin:12vh auto 0; text-align:center; }
-  #login input { width:100%; font-size:18px; padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--fg); margin:14px 0 10px; }
-  #login button { width:100%; font-size:17px; padding:12px; border:0; border-radius:12px; background:var(--acc); color:#fff; font-weight:600; }
-  #erro { color:var(--bad); min-height:1.4em; font-size:14px; }
-  label.lem { display:flex; gap:8px; justify-content:center; align-items:center; font-size:14px; color:var(--mut); margin-top:10px; }
-  #sair { background:none; border:0; color:var(--mut); font-size:13px; text-decoration:underline; padding:0; margin-top:24px; }
-  #hoje { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin:0 0 18px; }
-  #hoje .tit { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px; }
-  #hoje .tit b { font-size:15px; font-weight:600; }
-  .lim { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
-  .lim:first-of-type { border-top:0; }
-  .lim .q { font-size:14px; color:var(--mut); }
-  .lim .h { font:400 22px/1.2 Georgia, "Times New Roman", serif; font-variant-numeric:tabular-nums; }
-  .lim .st { font-size:13px; text-align:right; font-variant-numeric:tabular-nums; }
-  .st.ok { color:var(--ok); } .st.bad { color:var(--bad); font-weight:600; } .st.warn { color:var(--bad); }
-  @media (max-width:360px) { .val { font-size:22px; } }
+  .mut { color:var(--mut); }
+  .tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12.5px; font-weight:600; }
+  .tag.pos { background:var(--ok-soft); color:var(--ok); } .tag.neg { background:var(--bad-soft); color:var(--bad); }
+  .tag.zero { color:var(--mut); }
+
+  details { margin-top:24px; font-size:13px; color:var(--mut); padding:14px 16px; }
+  summary { cursor:pointer; font-weight:500; color:var(--fg); }
+  details ul { padding-left:18px; margin:10px 0 0; } details li { margin:4px 0; }
+  #sair { background:none; border:0; color:var(--mut); font:13px var(--sans); text-decoration:underline; text-underline-offset:3px; padding:0; margin-top:22px; cursor:pointer; }
+
+  /* Login */
+  #login { max-width:380px; margin:12vh auto 0; padding:28px 22px; text-align:center; }
+  .logo { width:52px; height:52px; border-radius:16px; background:var(--acc-soft); color:var(--acc); display:grid; place-items:center; margin:0 auto 14px; }
+  #login h1 { font-size:28px; }
+  #login .sub { font-size:14px; margin-bottom:18px; }
+  #login input[type=password] { width:100%; font:16px var(--sans); padding:13px 14px; border-radius:12px; border:1px solid var(--line); background:var(--sunk); color:var(--fg); margin-bottom:10px; outline:none; }
+  #login input[type=password]:focus { border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-soft); }
+  #login button { width:100%; font:600 16px var(--sans); padding:13px; border:0; border-radius:12px; background:var(--acc); color:var(--card); cursor:pointer; }
+  #erro { color:var(--bad); min-height:1.4em; font-size:14px; margin:12px 0 0; }
+  label.lem { display:flex; gap:8px; justify-content:center; align-items:center; font-size:13px; color:var(--mut); margin-top:12px; }
+  label.lem input { accent-color:var(--acc); }
+  @media (max-width:520px) { th, td { padding-left:6px; padding-right:6px; } table { font-size:13px; } th { font-size:10.5px; letter-spacing:.02em; } .tag { padding:2px 6px; font-size:12px; } }
+  @media (max-width:370px) { .val { font-size:22px; } .big { font-size:34px; } .hero .money { font-size:36px; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <form id="login" hidden>
+  <form id="login" class="card" hidden>
+    <div class="logo" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
     <h1>Meu ponto</h1>
     <p class="sub">Digite a senha para ver suas horas.</p>
     <input id="senha" type="password" autocomplete="current-password" placeholder="Senha">
     <button type="submit">Entrar</button>
-    <label class="lem"><input type="checkbox" id="lembrar" checked style="width:auto;margin:0"> Lembrar neste aparelho</label>
+    <label class="lem"><input type="checkbox" id="lembrar" checked> Lembrar neste aparelho</label>
     <p id="erro"></p>
   </form>
 
   <main id="app" hidden>
-    <h1>Meu ponto</h1>
-    <p class="sub">Atualizado em <span id="atualizado"></span></p>
-    <section id="hoje" hidden aria-live="polite">
-      <div class="tit"><b>Limites de hoje</b><span class="note" id="h-atual"></span></div>
-      <div id="h-linhas"></div>
-      <div class="note" id="h-nota"></div>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Meu ponto</p>
+        <h1 id="titulo">Minhas horas</h1>
+        <p class="sub">Atualizado em <span id="atualizado"></span></p>
+      </div>
+      <div class="pill-select"><select id="mes" aria-label="Mês"></select></div>
+    </header>
+
+    <section id="hoje" class="card hoje" hidden aria-live="polite">
+      <div class="hoje-head"><b id="h-dia">Hoje</b><span class="chip num" id="h-atual"></span></div>
+      <div class="big-lbl" id="h-lbl"></div>
+      <div class="big num" id="h-big"></div>
+      <span class="status num" id="h-status"></span>
+      <div class="bar" id="h-bar"><i id="h-fill"></i></div>
+      <div class="bar-legend num" id="h-legend"></div>
+      <ul class="steps" id="h-steps"></ul>
+      <p class="hoje-nota">Saída para o intervalo: no máximo 6h depois da entrada. Intervalo: de 1h a 2h. As batidas chegam por e-mail e são conferidas de hora em hora.</p>
     </section>
-    <select id="mes" aria-label="Mês"></select>
-    <p class="lede" id="lede"></p>
+
+    <section class="card hero">
+      <div class="lbl">A mais no mês (bruto)</div>
+      <div class="money num" id="r-total"></div>
+      <p id="lede"></p>
+    </section>
 
     <h2>Horas</h2>
-    <div class="grid">
-      <div class="card"><div class="lbl">Horas extras</div><div class="val" id="v-extra"></div><div class="note">depois de compensar</div></div>
-      <div class="card"><div class="lbl">Horas noturnas</div><div class="val" id="v-not"></div><div class="note">relógio <span id="v-notrel"></span></div></div>
-      <div class="card"><div class="lbl">A compensar</div><div class="val" id="v-comp"></div><div class="note">minutos que faltaram</div></div>
-      <div class="card"><div class="lbl">Total trabalhado</div><div class="val" id="v-total"></div><div class="note"><span id="v-dias"></span> dias fechados</div></div>
+    <div class="grid g4">
+      <div class="card stat"><div class="lbl">Horas extras</div><div class="val num" id="v-extra"></div><div class="note">depois de compensar</div></div>
+      <div class="card stat"><div class="lbl">Horas noturnas</div><div class="val num" id="v-not"></div><div class="note">relógio <span id="v-notrel"></span></div></div>
+      <div class="card stat"><div class="lbl">A compensar</div><div class="val num" id="v-comp"></div><div class="note">minutos que faltaram</div></div>
+      <div class="card stat"><div class="lbl">Total trabalhado</div><div class="val num" id="v-total"></div><div class="note"><span id="v-dias"></span> dias fechados</div></div>
     </div>
 
     <h2>Em reais (bruto)</h2>
-    <div class="grid">
-      <div class="card"><div class="lbl">Horas extras (+50%)</div><div class="val" id="r-extra"></div></div>
-      <div class="card"><div class="lbl">Adicional noturno (20%)</div><div class="val" id="r-not"></div></div>
-      <div class="card"><div class="lbl">A mais no mês</div><div class="val ok" id="r-total"></div></div>
-      <div class="card"><div class="lbl">Valor da hora</div><div class="val" id="r-hora"></div><div class="note">salário ÷ <span id="r-div"></span></div></div>
+    <div class="grid g4">
+      <div class="card stat"><div class="lbl">Horas extras (+50%)</div><div class="val num" id="r-extra"></div></div>
+      <div class="card stat"><div class="lbl">Adicional noturno (20%)</div><div class="val num" id="r-not"></div></div>
+      <div class="card stat"><div class="lbl">Valor da hora</div><div class="val num" id="r-hora"></div><div class="note">salário ÷ <span id="r-div"></span></div></div>
+      <div class="card stat"><div class="lbl">Dias fechados</div><div class="val num" id="r-dias"></div><div class="note">no mês</div></div>
     </div>
 
     <h2>Dia a dia</h2>
-    <div class="tbl">
+    <div class="card tbl">
       <table>
         <thead><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th class="r">Horas</th><th class="r">Saldo</th><th class="r">Noturnas</th></tr></thead>
         <tbody id="dias"></tbody>
       </table>
     </div>
 
-    <details>
+    <details class="card">
       <summary>Como é calculado</summary>
       <ul>
         <li>Jornada (escala 5x2, EC 141/2026): 8h48 até 15/12/2026, 8h24 até 15/12/2027 e 8h depois.</li>
@@ -133,34 +217,41 @@
   }
 
   function txt(id, v) { $(id).textContent = v; }
+  function el(tag, cls, t) { var e = document.createElement(tag); if (cls) e.className = cls; if (t != null) e.textContent = t; return e; }
 
   function mostrar(mesId) {
     var m = dados.meses.filter(function (x) { return x.mes === mesId; })[0] || dados.meses[0];
     if (!m) { txt('lede', 'Nenhuma batida ainda.'); return; }
+    txt('titulo', m.nome.charAt(0).toUpperCase() + m.nome.slice(1));
     var lede = $('lede'); lede.textContent = '';
-    var partes = ['Em ', [m.nome], ' você trabalhou ', [m.total], ' em ', [String(m.dias)], ' dias, com ', [m.extra], ' de horas extras e ', [m.noturno], ' de horas noturnas.'];
+    var partes = ['Você trabalhou ', [m.total], ' em ', [String(m.dias)], ' dias, com ', [m.extra], ' de horas extras e ', [m.noturno], ' de horas noturnas.'];
     partes.forEach(function (p) {
       if (typeof p === 'string') lede.appendChild(document.createTextNode(p));
-      else { var b = document.createElement('b'); b.textContent = p[0]; lede.appendChild(b); }
+      else lede.appendChild(el('b', '', p[0]));
     });
     txt('v-extra', m.extra); txt('v-not', m.noturno); txt('v-notrel', m.noturno_rel);
-    txt('v-comp', m.compensar); $('v-comp').className = 'val' + (m.tem_debito ? ' bad' : '');
+    txt('v-comp', m.compensar); $('v-comp').className = 'val num' + (m.tem_debito ? ' bad' : '');
     txt('v-total', m.total); txt('v-dias', String(m.dias));
     txt('r-extra', m.rs_extra); txt('r-not', m.rs_not); txt('r-total', m.rs_total);
-    txt('r-hora', m.hora); txt('r-div', String(m.divisor));
+    txt('r-hora', m.hora); txt('r-div', String(m.divisor)); txt('r-dias', String(m.dias));
     var tb = $('dias'); tb.textContent = '';
     m.dias_lista.forEach(function (d) {
       var tr = document.createElement('tr');
-      [[d.dia, ''], [d.entrada, ''], [d.saida, d.saida === '—' ? 'mut' : ''], [d.trab, 'r' + (d.trab === 'em aberto' ? ' mut' : '')],
-       [d.saldo, 'r' + (d.saldo_neg ? ' neg' : d.saldo_pos ? ' pos' : '')], [d.noturno, 'r']].forEach(function (c) {
-        var td = document.createElement('td'); td.textContent = c[0]; if (c[1]) td.className = c[1]; tr.appendChild(td);
-      });
+      tr.appendChild(el('td', '', d.dia));
+      tr.appendChild(el('td', '', d.entrada));
+      tr.appendChild(el('td', d.saida === '—' ? 'mut' : '', d.saida));
+      tr.appendChild(el('td', 'r' + (d.trab === 'em aberto' ? ' mut' : ''), d.trab));
+      var ts = el('td', 'r');
+      if (d.saldo) ts.appendChild(el('span', 'tag ' + (d.saldo_neg ? 'neg' : d.saldo_pos ? 'pos' : 'zero'), d.saldo));
+      tr.appendChild(ts);
+      tr.appendChild(el('td', 'r', d.noturno));
       tb.appendChild(tr);
     });
   }
 
   // ---------- Painel "Limites de hoje" ----------
   var senhaAtual = null, hoje = null, relogio = null;
+  var SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   function seg(hms) { var p = hms.split(':').map(Number); return p[0] * 3600 + p[1] * 60 + (p[2] || 0); }
   function hms(s) { s = ((s % 86400) + 86400) % 86400; var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (x < 10 ? '0' : '') + x; }
@@ -170,12 +261,14 @@
     var d = new Date(Date.now() - 3 * 3600 * 1000);
     return { data: d.toISOString().slice(0, 10), s: d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds() };
   }
-  function linha(q, h, st, cls) {
-    var div = document.createElement('div'); div.className = 'lim';
-    var a = document.createElement('div'); var qq = document.createElement('div'); qq.className = 'q'; qq.textContent = q;
-    var hh = document.createElement('div'); hh.className = 'h'; hh.textContent = h; a.appendChild(qq); a.appendChild(hh);
-    var b = document.createElement('div'); b.className = 'st ' + (cls || ''); b.textContent = st;
-    div.appendChild(a); div.appendChild(b); return div;
+  var TONS = { acc: ['--acc', '--acc-soft'], ok: ['--ok', '--ok-soft'], warn: ['--warn', '--warn-soft'], bad: ['--bad', '--bad-soft'] };
+  function tom(t) { var box = $('hoje'); box.style.setProperty('--tone', 'var(' + TONS[t][0] + ')'); box.style.setProperty('--tone-soft', 'var(' + TONS[t][1] + ')'); }
+  function passo(titulo, detalhe, hora, estado) {
+    var li = el('li', estado || '');
+    li.appendChild(el('span', 'dot', estado && estado.indexOf('done') === 0 ? (estado.indexOf('badstep') > 0 ? '!' : '✓') : ''));
+    var mid = el('div'); mid.appendChild(el('div', 'step-t', titulo)); mid.appendChild(el('div', 'step-d num', detalhe));
+    li.appendChild(mid); li.appendChild(el('div', 'step-h num', hora));
+    return li;
   }
   function pintarHoje() {
     var box = $('hoje'), ag = agoraBR();
@@ -187,33 +280,46 @@
     else if (hoje.data === ontem && ag.s < 6 * 3600) agora = ag.s + 86400;
     else { box.hidden = true; return; }
     box.hidden = false;
+    var dd = new Date(hoje.data + 'T12:00:00Z');
+    txt('h-dia', 'Hoje · ' + SEMANA[dd.getUTCDay()] + ' ' + hoje.data.slice(8, 10) + '/' + hoje.data.slice(5, 7));
+    txt('h-atual', 'batidas até ' + hoje.atualizado.slice(-5));
+
     var b = hoje.batidas.map(seg), E = b[0], S = b[1], V = b[2];
-    var L = E + 6 * 3600, out = $('h-linhas'); out.textContent = '';
-    out.appendChild(linha('Entrada', hms(E), 'batida registrada', 'ok'));
+    var L = E + 6 * 3600, Vmin = S + 3600, Vmax = S + 7200;
+    var lbl, big, status, t, pct, marca = null, legenda;
+
     if (S === undefined) {
       var f = L - agora;
-      out.appendChild(linha('Sair para o intervalo até', hms(L),
-        f > 0 ? 'faltam ' + dur(f) : 'limite passou há ' + dur(-f) + ' (se já bateu, o e-mail ainda não chegou)',
-        f > 0 ? (f <= 3600 ? 'warn' : '') : 'bad'));
-      out.appendChild(linha('Volta do intervalo', '—', 'entre 1h e 2h depois da saída', ''));
+      lbl = 'Saia para o intervalo até'; big = hms(L);
+      if (f > 0) { status = 'faltam ' + dur(f); t = f <= 3600 ? 'warn' : 'acc'; }
+      else { status = 'limite passou há ' + dur(-f) + ' — se já bateu, o e-mail não chegou'; t = 'bad'; }
+      pct = (agora - E) / (6 * 3600); legenda = [hms(E).slice(0, 5) + ' entrada', '6h · ' + hms(L).slice(0, 5)];
+    } else if (V === undefined) {
+      if (agora < Vmin) { lbl = 'Pode voltar a partir de'; big = hms(Vmin); status = 'em ' + dur(Vmin - agora) + ' · máximo às ' + hms(Vmax); t = 'acc'; }
+      else if (agora <= Vmax) { lbl = 'Volte do intervalo até'; big = hms(Vmax); status = 'faltam ' + dur(Vmax - agora); t = 'warn'; }
+      else { lbl = 'Volta do intervalo — limite era'; big = hms(Vmax); status = 'passou há ' + dur(agora - Vmax) + ' — se já voltou, o e-mail não chegou'; t = 'bad'; }
+      pct = (agora - S) / 7200; marca = 0.5; legenda = [hms(S).slice(0, 5) + ' saída', '1h · ' + hms(Vmin).slice(0, 5), '2h · ' + hms(Vmax).slice(0, 5)];
     } else {
-      out.appendChild(linha('Saída para intervalo (até ' + hms(L) + ')', hms(S),
-        S <= L ? 'dentro do limite de 6h' : 'passou ' + dur(S - L) + ' do limite', S <= L ? 'ok' : 'bad'));
-      var Vmin = S + 3600, Vmax = S + 7200;
-      if (V === undefined) {
-        var st, cls;
-        if (agora < Vmin) { st = 'pode voltar em ' + dur(Vmin - agora) + ' · máximo em ' + dur(Vmax - agora); cls = ''; }
-        else if (agora <= Vmax) { st = 'volte até ' + hms(Vmax) + ' — faltam ' + dur(Vmax - agora); cls = 'warn'; }
-        else { st = 'passou do limite há ' + dur(agora - Vmax) + ' (se já voltou, o e-mail ainda não chegou)'; cls = 'bad'; }
-        out.appendChild(linha('Voltar entre', hms(Vmin) + ' e ' + hms(Vmax), st, cls));
-      } else {
-        var d = V - S, okv = d >= 3600 && d <= 7200;
-        out.appendChild(linha('Volta (entre ' + hms(Vmin) + ' e ' + hms(Vmax) + ')', hms(V),
-          'intervalo de ' + dur(d) + (okv ? ' ✓' : ' — fora da regra de 1h a 2h'), okv ? 'ok' : 'bad'));
-      }
+      var d = V - S, okv = d >= 3600 && d <= 7200;
+      lbl = 'Intervalo concluído'; big = dur(d);
+      status = okv ? 'dentro da regra de 1h a 2h' : 'fora da regra de 1h a 2h'; t = okv ? 'ok' : 'bad';
+      pct = d / 7200; marca = 0.5; legenda = [hms(S).slice(0, 5) + ' saída', '1h', '2h'];
     }
-    txt('h-atual', 'batidas até ' + hoje.atualizado.slice(-5));
-    txt('h-nota', 'Saída para intervalo: no máximo 6h depois da entrada. Intervalo: de 1h a 2h. As batidas chegam por e-mail e são conferidas de hora em hora.');
+    tom(t);
+    txt('h-lbl', lbl); txt('h-big', big); txt('h-status', status);
+    $('h-fill').style.width = Math.max(2, Math.min(100, pct * 100)) + '%';
+    var bar = $('h-bar'); Array.prototype.slice.call(bar.querySelectorAll('.mark')).forEach(function (m) { m.remove(); });
+    if (marca) { var mk = el('span', 'mark'); mk.style.left = (marca * 100) + '%'; bar.appendChild(mk); }
+    var lg = $('h-legend'); lg.textContent = ''; legenda.forEach(function (x) { lg.appendChild(el('span', '', x)); });
+
+    var st = $('h-steps'); st.textContent = '';
+    st.appendChild(passo('Entrada', 'batida registrada', hms(E), 'done'));
+    if (S === undefined) st.appendChild(passo('Saída para o intervalo', 'até ' + hms(L), '—', 'now'));
+    else st.appendChild(passo('Saída para o intervalo', S <= L ? 'dentro do limite (' + hms(L) + ')' : 'passou ' + dur(S - L) + ' do limite', hms(S), S <= L ? 'done' : 'done badstep'));
+    if (S === undefined) st.appendChild(passo('Volta do intervalo', 'entre 1h e 2h depois da saída', '—', ''));
+    else if (V === undefined) st.appendChild(passo('Volta do intervalo', 'entre ' + hms(Vmin) + ' e ' + hms(Vmax), '—', 'now'));
+    else { var dv = V - S, ok2 = dv >= 3600 && dv <= 7200;
+      st.appendChild(passo('Volta do intervalo', 'intervalo de ' + dur(dv) + (ok2 ? '' : ' — fora da regra'), hms(V), ok2 ? 'done' : 'done badstep')); }
   }
   function carregarHoje() {
     if (!senhaAtual) return;
