@@ -41,6 +41,15 @@
   #erro { color:var(--bad); min-height:1.4em; font-size:14px; }
   label.lem { display:flex; gap:8px; justify-content:center; align-items:center; font-size:14px; color:var(--mut); margin-top:10px; }
   #sair { background:none; border:0; color:var(--mut); font-size:13px; text-decoration:underline; padding:0; margin-top:24px; }
+  #hoje { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin:0 0 18px; }
+  #hoje .tit { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px; }
+  #hoje .tit b { font-size:15px; font-weight:600; }
+  .lim { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+  .lim:first-of-type { border-top:0; }
+  .lim .q { font-size:14px; color:var(--mut); }
+  .lim .h { font:400 22px/1.2 Georgia, "Times New Roman", serif; font-variant-numeric:tabular-nums; }
+  .lim .st { font-size:13px; text-align:right; font-variant-numeric:tabular-nums; }
+  .st.ok { color:var(--ok); } .st.bad { color:var(--bad); font-weight:600; } .st.warn { color:var(--bad); }
   @media (max-width:360px) { .val { font-size:22px; } }
 </style>
 </head>
@@ -58,6 +67,11 @@
   <main id="app" hidden>
     <h1>Meu ponto</h1>
     <p class="sub">Atualizado em <span id="atualizado"></span></p>
+    <section id="hoje" hidden aria-live="polite">
+      <div class="tit"><b>Limites de hoje</b><span class="note" id="h-atual"></span></div>
+      <div id="h-linhas"></div>
+      <div class="note" id="h-nota"></div>
+    </section>
     <select id="mes" aria-label="Mês"></select>
     <p class="lede" id="lede"></p>
 
@@ -107,8 +121,8 @@
 
   function b64(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
 
-  function abrir(senha) {
-    var p = window.PONTO, enc = new TextEncoder();
+  function abrir(senha, pacote) {
+    var p = pacote || window.PONTO, enc = new TextEncoder();
     return crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveKey'])
       .then(function (base) {
         return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(p.salt), iterations: p.it, hash: 'SHA-256' },
@@ -145,8 +159,83 @@
     });
   }
 
+  // ---------- Painel "Limites de hoje" ----------
+  var senhaAtual = null, hoje = null, relogio = null;
+  function seg(hms) { var p = hms.split(':').map(Number); return p[0] * 3600 + p[1] * 60 + (p[2] || 0); }
+  function hms(s) { s = ((s % 86400) + 86400) % 86400; var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+  function dur(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    return h ? h + 'h' + (m < 10 ? '0' : '') + m : (m ? m + ' min' : s + ' s'); }
+  function agoraBR() { // Brasília = UTC-3 (sem horário de verão)
+    var d = new Date(Date.now() - 3 * 3600 * 1000);
+    return { data: d.toISOString().slice(0, 10), s: d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds() };
+  }
+  function linha(q, h, st, cls) {
+    var div = document.createElement('div'); div.className = 'lim';
+    var a = document.createElement('div'); var qq = document.createElement('div'); qq.className = 'q'; qq.textContent = q;
+    var hh = document.createElement('div'); hh.className = 'h'; hh.textContent = h; a.appendChild(qq); a.appendChild(hh);
+    var b = document.createElement('div'); b.className = 'st ' + (cls || ''); b.textContent = st;
+    div.appendChild(a); div.appendChild(b); return div;
+  }
+  function pintarHoje() {
+    var box = $('hoje'), ag = agoraBR();
+    if (!hoje || !hoje.batidas || !hoje.batidas.length) { box.hidden = true; return; }
+    // O turno passa da meia-noite: até 05:59 ainda vale o painel de ontem.
+    var ontem = new Date(Date.parse(ag.data + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+    var agora;
+    if (hoje.data === ag.data) agora = ag.s;
+    else if (hoje.data === ontem && ag.s < 6 * 3600) agora = ag.s + 86400;
+    else { box.hidden = true; return; }
+    box.hidden = false;
+    var b = hoje.batidas.map(seg), E = b[0], S = b[1], V = b[2];
+    var L = E + 6 * 3600, out = $('h-linhas'); out.textContent = '';
+    out.appendChild(linha('Entrada', hms(E), 'batida registrada', 'ok'));
+    if (S === undefined) {
+      var f = L - agora;
+      out.appendChild(linha('Sair para o intervalo até', hms(L),
+        f > 0 ? 'faltam ' + dur(f) : 'limite passou há ' + dur(-f) + ' (se já bateu, o e-mail ainda não chegou)',
+        f > 0 ? (f <= 3600 ? 'warn' : '') : 'bad'));
+      out.appendChild(linha('Volta do intervalo', '—', 'entre 1h e 2h depois da saída', ''));
+    } else {
+      out.appendChild(linha('Saída para intervalo (até ' + hms(L) + ')', hms(S),
+        S <= L ? 'dentro do limite de 6h' : 'passou ' + dur(S - L) + ' do limite', S <= L ? 'ok' : 'bad'));
+      var Vmin = S + 3600, Vmax = S + 7200;
+      if (V === undefined) {
+        var st, cls;
+        if (agora < Vmin) { st = 'pode voltar em ' + dur(Vmin - agora) + ' · máximo em ' + dur(Vmax - agora); cls = ''; }
+        else if (agora <= Vmax) { st = 'volte até ' + hms(Vmax) + ' — faltam ' + dur(Vmax - agora); cls = 'warn'; }
+        else { st = 'passou do limite há ' + dur(agora - Vmax) + ' (se já voltou, o e-mail ainda não chegou)'; cls = 'bad'; }
+        out.appendChild(linha('Voltar entre', hms(Vmin) + ' e ' + hms(Vmax), st, cls));
+      } else {
+        var d = V - S, okv = d >= 3600 && d <= 7200;
+        out.appendChild(linha('Volta (entre ' + hms(Vmin) + ' e ' + hms(Vmax) + ')', hms(V),
+          'intervalo de ' + dur(d) + (okv ? ' ✓' : ' — fora da regra de 1h a 2h'), okv ? 'ok' : 'bad'));
+      }
+    }
+    txt('h-atual', 'batidas até ' + hoje.atualizado.slice(-5));
+    txt('h-nota', 'Saída para intervalo: no máximo 6h depois da entrada. Intervalo: de 1h a 2h. As batidas chegam por e-mail e são conferidas de hora em hora.');
+  }
+  function carregarHoje() {
+    if (!senhaAtual) return;
+    var s = document.createElement('script');
+    s.src = 'hoje.js?t=' + Date.now();
+    s.onload = function () {
+      var pac = window.HOJE; if (!pac) return;
+      abrir(senhaAtual, pac).then(function (h) { hoje = h; pintarHoje(); }).catch(function () {});
+      s.remove();
+    };
+    s.onerror = function () { s.remove(); };
+    document.head.appendChild(s);
+    if (!relogio) {
+      relogio = setInterval(pintarHoje, 1000);
+      setInterval(carregarHoje, 5 * 60 * 1000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) carregarHoje(); });
+    }
+  }
+
   function iniciar(d) {
     dados = d;
+    carregarHoje();
     $('login').hidden = true; $('app').hidden = false;
     txt('atualizado', d.atualizado);
     var sel = $('mes'); sel.textContent = '';
@@ -165,20 +254,21 @@
     txt('erro', 'Abrindo…');
     abrir(s).then(function (d) {
       try { if ($('lembrar').checked) localStorage.setItem(CHAVE, s); } catch (x) {}
+      senhaAtual = s;
       iniciar(d);
     }).catch(function () { txt('erro', 'Senha errada. Tente de novo.'); });
   });
 
   $('sair').addEventListener('click', function () {
     try { localStorage.removeItem(CHAVE); } catch (x) {}
-    $('senha').value = ''; pedirSenha('');
+    $('senha').value = ''; senhaAtual = null; hoje = null; $('hoje').hidden = true; pedirSenha('');
   });
 
   if (!window.PONTO) { pedirSenha('Os dados ainda não foram publicados.'); return; }
   if (!window.crypto || !crypto.subtle) { pedirSenha('Este navegador não abre a página. Use o Safari.'); return; }
   var salva = null;
   try { salva = localStorage.getItem(CHAVE); } catch (x) {}
-  if (salva) abrir(salva).then(iniciar).catch(function () { pedirSenha(''); });
+  if (salva) abrir(salva).then(function (d) { senhaAtual = salva; iniciar(d); }).catch(function () { pedirSenha(''); });
   else pedirSenha('');
 })();
 </script>

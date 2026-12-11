@@ -10,6 +10,9 @@ entrada.json:
   "dias": [{"data": "2026-12-09", "batidas": ["13:40:55", "18:42:29", "20:13:11", "23:53:58"]}, ...]
 }
 Datas de corte: 16/12/2026 e 16/12/2027 (EC 141/2026).
+
+Painel "Limites de hoje" (arquivo separado, atualizado durante o dia):
+python3 gerar.py --hoje 2026-12-11 SENHA hoje.js 13:50:40 19:41:19
 """
 import base64, json, os, sys, datetime as dt
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -133,7 +136,23 @@ def criptografar(obj, senha):
     return {"salt": b(salt), "iv": b(iv), "it": it, "ct": b(ct)}
 
 
+def gerar_hoje(data, batidas, senha, saida):
+    """Batidas do dia (a partir de 06:00) para o painel de limites do site."""
+    dt.date.fromisoformat(data)
+    for b in batidas:
+        dt.time.fromisoformat(b)
+    agora = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3)))
+    obj = {"data": data, "batidas": sorted(batidas), "atualizado": agora.strftime("%d/%m/%Y às %H:%M")}
+    with open(saida, "w") as f:
+        f.write("window.HOJE = " + json.dumps(criptografar(obj, senha)) + ";\n")
+    print("ok")
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--hoje":
+        # python3 gerar.py --hoje AAAA-MM-DD SENHA hoje.js HH:MM:SS [HH:MM:SS ...]
+        gerar_hoje(sys.argv[2], sys.argv[5:], sys.argv[3], sys.argv[4])
+        sys.exit(0)
     cfg = json.load(open(sys.argv[1]))
     pacote = criptografar(calcular(cfg), sys.argv[2])
     with open(sys.argv[3], "w") as f:
