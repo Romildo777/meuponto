@@ -237,7 +237,7 @@
     <details class="card">
       <summary>Como é calculado</summary>
       <ul>
-        <li>Jornada (escala 5x2, EC 141/2026): 8h48 até 15/12/2026, 8h24 até 15/12/2027 e 8h depois.</li>
+        <li>Jornada: até 15/12/2026 (lei antiga, folga só no domingo) 8h de segunda a sexta e 4h no sábado; a partir de 16/12/2026 (escala 5x2, EC 141/2026) 8h24 até 15/12/2027 e 8h depois.</li>
         <li>Minutos a menos ficam "a compensar"; as próximas horas a mais do mês cobrem esse débito e só o que sobra é hora extra.</li>
         <li>Horas noturnas: 22h às 5h, com a hora reduzida de 52min30s.</li>
         <li>Valor da hora: salário ÷ 220 até 15/12/2026 e ÷ 210 depois. Valores brutos, sem DSR e antes de INSS/IR.</li>
@@ -329,9 +329,9 @@
   }
   var TRAJETO = 13 * 60; // de casa até o trabalho
   var DESCANSO = 11 * 3600; // entre o fim de um turno e o início do outro
-  // Jornada diária (EC 141/2026): 8h48 até 15/12/2026 (sábado: 4h, sem intervalo), 8h24 até 15/12/2027, depois 8h.
+  // Jornada diária: até 15/12/2026 8h (sábado 4h, sem intervalo); depois (EC 141/2026) 8h24 até 15/12/2027 e 8h.
   function jornada(data) {
-    if (data < '2026-12-16') return new Date(data + 'T12:00:00Z').getUTCDay() === 6 ? 4 * 3600 : 8 * 3600 + 48 * 60;
+    if (data < '2026-12-16') return new Date(data + 'T12:00:00Z').getUTCDay() === 6 ? 4 * 3600 : 8 * 3600;
     return data < '2027-12-16' ? 8 * 3600 + 24 * 60 : 8 * 3600;
   }
   var SEM_INTERVALO = 4 * 3600; // jornada de até 4h não tem intervalo

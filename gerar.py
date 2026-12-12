@@ -6,7 +6,7 @@ Uso: python3 gerar.py entrada.json SENHA saida/data.js
 entrada.json:
 {
   "salario": 2985, "divisores": [220, 210, 200], "adic_extra": 0.5, "adic_noturno": 0.2,
-  "jornadas": ["8:48", "8:24", "8:00"],
+  "jornadas": ["8:00", "8:24", "8:00"], "jornada_sabado": "4:00",
   "dias": [{"data": "2026-12-09", "batidas": ["13:40:55", "18:42:29", "20:13:11", "23:53:58"]}, ...]
 }
 Datas de corte: 16/12/2026 e 16/12/2027 (EC 141/2026).
