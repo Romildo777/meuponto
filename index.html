@@ -356,8 +356,9 @@
     return { data: new Date(Date.parse(ag.data + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10), s: ag.s + 86400 };
   }
   function batidasDo(data) {
+    // Batidas de 00:00 a 05:59 são o fim do turno (madrugada seguinte).
     var of = (hoje && hoje.data === data && hoje.batidas) ? hoje.batidas.map(seg) : [];
-    for (var i = 1; i < of.length; i++) if (of[i] < of[i - 1]) of[i] += 86400;
+    of = of.map(function (x) { return x < 6 * 3600 ? x + 86400 : x; }).sort(function (a, b) { return a - b; });
     return { b: of.slice(0, 4) };
   }
   function pintarAcoes(dia) { $('h-share').hidden = dia.b.length === 0; }

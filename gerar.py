@@ -145,24 +145,31 @@ def criptografar(obj, senha):
     return {"salt": b(salt), "iv": b(iv), "it": it, "ct": b(ct)}
 
 
+def ordem_turno(b):
+    """Ordem dentro do turno: batidas de 00:00 a 05:59 vêm depois das da noite."""
+    m = minutos(b)
+    return m + 1440 if m < 360 else m
+
+
 def gerar_hoje(data, batidas, senha, saida):
-    """Batidas do dia (a partir de 06:00) para o painel de limites do site."""
+    """Batidas do turno (a partir de 06:00 e as da madrugada seguinte) para o painel do site."""
     dt.date.fromisoformat(data)
     for b in batidas:
         dt.time.fromisoformat(b)
+    batidas = sorted(batidas, key=ordem_turno)
     try:  # se nada mudou, não regrava (evita commits à toa)
         txt = open(saida).read()
         p = json.loads(txt[txt.index("{"):txt.rindex("}") + 1])
         key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=base64.b64decode(p["salt"]),
                          iterations=p["it"]).derive(senha.encode())
         velho = json.loads(AESGCM(key).decrypt(base64.b64decode(p["iv"]), base64.b64decode(p["ct"]), None))
-        if velho["data"] == data and velho["batidas"] == sorted(batidas):
+        if velho["data"] == data and velho["batidas"] == batidas:
             print("igual")
             return
     except Exception:
         pass
     agora = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3)))
-    obj = {"data": data, "batidas": sorted(batidas), "atualizado": agora.strftime("%d/%m/%Y às %H:%M")}
+    obj = {"data": data, "batidas": batidas, "atualizado": agora.strftime("%d/%m/%Y às %H:%M")}
     with open(saida, "w") as f:
         f.write("window.HOJE = " + json.dumps(criptografar(obj, senha)) + ";\n")
     print("ok")
