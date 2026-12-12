@@ -365,7 +365,8 @@
     var of = (hoje && hoje.data === data && hoje.batidas) ? hoje.batidas.map(seg) : [];
     for (var i = 1; i < of.length; i++) if (of[i] < of[i - 1]) of[i] += 86400;
     var ultima = of.length ? of[of.length - 1] : -1;
-    var loc = lerLocais().filter(function (l) { return l.turno === data; }).map(function (l) { return l.s; })
+    // Cada marcação guarda qual batida ela era (n). Quando o e-mail já trouxe essa batida, a marcação some.
+    var loc = lerLocais().filter(function (l) { return l.turno === data && (l.n === undefined || l.n >= of.length); }).map(function (l) { return l.s; })
       .filter(function (x) { return x > ultima + 60 && !of.some(function (o) { return Math.abs(o - x) <= 15 * 60; }); })
       .sort(function (a, b) { return a - b; });
     var b = of.concat(loc).slice(0, 4);
@@ -387,7 +388,7 @@
     if (!confirm('Marcar ' + NOMES_BATIDA[n] + ' às ' + hms(tu.s) + ' neste aparelho?\n\nQuando o e-mail do ponto chegar, vale o horário oficial.')) return;
     var dois = Date.now() - 2 * 86400000;
     var l = lerLocais().filter(function (x) { return Date.parse(x.turno + 'T12:00:00Z') > dois; });
-    l.push({ turno: tu.data, s: tu.s }); gravarLocais(l);
+    l.push({ turno: tu.data, s: tu.s, n: n }); gravarLocais(l);
     aviso('Batida marcada ✓'); pintarHoje();
   });
   $('h-desfazer').addEventListener('click', function () {
