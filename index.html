@@ -109,14 +109,11 @@
   .btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; font:600 15px var(--sans); padding:13px 16px; border-radius:14px;
     cursor:pointer; -webkit-tap-highlight-color:transparent; transition:transform .1s ease, filter .15s ease; }
   .btn:active { transform:scale(.97); }
-  .btn.pri { flex:1 1 auto; white-space:nowrap; border:0; background:var(--tone, var(--acc)); color:var(--card); box-shadow:0 4px 14px -6px var(--tone, var(--acc)); }
-  .btn.sec { flex:0 0 auto; border:1px solid var(--line); background:var(--sunk); color:var(--fg); }
-  @media (max-width:400px) { .btn.sec .btn-txt { display:none; } .btn.sec { padding:13px 15px; } }
+  .btn.sec { flex:1 1 auto; border:1px solid var(--line); background:var(--sunk); color:var(--fg); }
   .btn:focus-visible { outline:2px solid var(--tone, var(--acc)); outline-offset:2px; }
   .acoes-sub { display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:20px; margin-top:8px; }
-  .link { background:none; border:0; padding:0; font:500 13px var(--sans); color:var(--mut); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
   .aviso { font-size:13px; font-weight:600; color:var(--ok); margin-left:auto; }
-  .step-d .loc { color:var(--warn); font-weight:600; }
+
 
   /* Resumo do mês */
   .hero { padding:20px; display:grid; gap:6px; }
@@ -201,10 +198,9 @@
       <div class="duo num" id="h-duo" hidden></div>
       <ul class="steps" id="h-steps"></ul>
       <div class="acoes">
-        <button type="button" class="btn pri" id="h-bati">Bati agora</button>
         <button type="button" class="btn sec" id="h-share" aria-label="Compartilhar resumo do dia" hidden><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="btn-txt">Compartilhar</span></button>
       </div>
-      <div class="acoes-sub"><button type="button" class="link" id="h-desfazer" hidden></button><span class="aviso" id="h-aviso" role="status"></span></div>
+      <div class="acoes-sub"><span class="aviso" id="h-aviso" role="status"></span></div>
       <p class="hoje-nota">Saída para o intervalo: no máximo 6h depois da entrada. Intervalo: de 1h a 2h. As batidas chegam por e-mail e são conferidas de hora em hora.</p>
     </section>
 
@@ -351,54 +347,21 @@
     else if (p.R !== null && p.R > p.alvo) p.alvo = p.R;
     return p;
   }
-  // ---------- Batidas marcadas no aparelho (até o e-mail chegar) ----------
-  var CHAVE_LOC = 'meuponto-batidas-aparelho', textoResumo = '';
-  function lerLocais() { try { return JSON.parse(localStorage.getItem(CHAVE_LOC) || '[]') || []; } catch (x) { return []; } }
-  function gravarLocais(l) { try { localStorage.setItem(CHAVE_LOC, JSON.stringify(l)); } catch (x) {} }
-  // O turno passa da meia-noite: até 05:59 a batida ainda é do turno de ontem.
+  // ---------- Batidas do dia (e-mail) e botão de compartilhar ----------
+  var textoResumo = '';
+  try { localStorage.removeItem('meuponto-batidas-aparelho'); } catch (x) {}
+  // O turno passa da meia-noite: até 05:59 ainda vale o turno de ontem.
   function turnoAtual(ag) {
     if (ag.s >= 6 * 3600) return { data: ag.data, s: ag.s };
     return { data: new Date(Date.parse(ag.data + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10), s: ag.s + 86400 };
   }
-  // Batidas oficiais (e-mail) + as do aparelho que o e-mail ainda não trouxe.
   function batidasDo(data) {
     var of = (hoje && hoje.data === data && hoje.batidas) ? hoje.batidas.map(seg) : [];
     for (var i = 1; i < of.length; i++) if (of[i] < of[i - 1]) of[i] += 86400;
-    var ultima = of.length ? of[of.length - 1] : -1;
-    // Cada marcação guarda qual batida ela era (n). Quando o e-mail já trouxe essa batida, a marcação some.
-    var loc = lerLocais().filter(function (l) { return l.turno === data && (l.n === undefined || l.n >= of.length); }).map(function (l) { return l.s; })
-      .filter(function (x) { return x > ultima + 60 && !of.some(function (o) { return Math.abs(o - x) <= 15 * 60; }); })
-      .sort(function (a, b) { return a - b; });
-    var b = of.concat(loc).slice(0, 4);
-    return { b: b, loc: b.map(function (x, i) { return i >= of.length; }), oficiais: of.length };
+    return { b: of.slice(0, 4) };
   }
-  var NOMES_BATIDA = ['a entrada', 'a saída para o intervalo', 'a volta do intervalo', 'a saída'];
-  function pintarAcoes(dia) {
-    var n = dia.b.length, bt = $('h-bati'), df = $('h-desfazer');
-    bt.hidden = n >= 4; if (n < 4) bt.textContent = ['Bati a entrada', 'Bati saída p/ intervalo', 'Bati a volta', 'Bati a saída'][n];
-    $('h-share').hidden = n === 0;
-    var ul = n && dia.loc[n - 1];
-    df.hidden = !ul; if (ul) df.textContent = 'Desfazer ' + hms(dia.b[n - 1]);
-  }
+  function pintarAcoes(dia) { $('h-share').hidden = dia.b.length === 0; }
   function aviso(msg) { var a = $('h-aviso'); a.textContent = msg; clearTimeout(aviso.t); aviso.t = setTimeout(function () { a.textContent = ''; }, 3000); }
-  $('h-bati').addEventListener('click', function () {
-    var tu = turnoAtual(agoraBR()), dia = batidasDo(tu.data), n = dia.b.length;
-    if (n >= 4) return;
-    if (n && tu.s - dia.b[n - 1] < 60) { aviso('Você acabou de marcar uma batida'); return; }
-    if (!confirm('Marcar ' + NOMES_BATIDA[n] + ' às ' + hms(tu.s) + ' neste aparelho?\n\nQuando o e-mail do ponto chegar, vale o horário oficial.')) return;
-    var dois = Date.now() - 2 * 86400000;
-    var l = lerLocais().filter(function (x) { return Date.parse(x.turno + 'T12:00:00Z') > dois; });
-    l.push({ turno: tu.data, s: tu.s, n: n }); gravarLocais(l);
-    aviso('Batida marcada ✓'); pintarHoje();
-  });
-  $('h-desfazer').addEventListener('click', function () {
-    var tu = turnoAtual(agoraBR()), dia = batidasDo(tu.data), n = dia.b.length;
-    if (!n || !dia.loc[n - 1]) return;
-    var alvo = dia.b[n - 1];
-    if (!confirm('Apagar a batida das ' + hms(alvo) + ' marcada neste aparelho?')) return;
-    gravarLocais(lerLocais().filter(function (x) { return !(x.turno === tu.data && x.s === alvo); }));
-    aviso('Batida apagada'); pintarHoje();
-  });
   $('h-share').addEventListener('click', function () {
     var t = textoResumo; if (!t) return;
     if (navigator.share) { navigator.share({ text: t }).catch(function () {}); return; }
@@ -410,7 +373,7 @@
     var box = $('hoje'), dow = new Date(ag.data + 'T12:00:00Z').getUTCDay();
     var p = planoEntrada(ag.data, dow);
     if (!p || ag.s < 6 * 3600 || (p.alvo !== null && ag.s > (p.max || p.alvo) + 3 * 3600)) { box.hidden = true; return; }
-    box.hidden = false; pintarAcoes({ b: [], loc: [] }); textoResumo = '';
+    box.hidden = false; pintarAcoes({ b: [] }); textoResumo = '';
     txt('h-dia', 'Hoje · ' + SEMANA[dow] + ' ' + ag.data.slice(8, 10) + '/' + ag.data.slice(5, 7));
     txt('h-atual', 'trajeto de 13 min');
     $('h-bar').hidden = true; $('h-legend').hidden = true; $('h-duo').hidden = true; $('h-kpis').hidden = true;
@@ -444,11 +407,9 @@
     pintarAcoes(dia);
     var dd = new Date(data + 'T12:00:00Z'), rotulo = SEMANA[dd.getUTCDay()] + ' ' + data.slice(8, 10) + '/' + data.slice(5, 7);
     txt('h-dia', 'Hoje · ' + rotulo);
-    txt('h-atual', dia.oficiais ? 'e-mail até ' + hoje.atualizado.slice(-5) : 'marcado no aparelho');
+    txt('h-atual', 'batidas até ' + hoje.atualizado.slice(-5));
 
     var b = dia.b, E = b[0], S = b[1], V = b[2], F = b[3];
-    var LOC = ' · no aparelho';
-    function reg(i, txtOk) { return dia.loc[i] ? 'marcada no aparelho, aguardando e-mail' : txtOk; }
     var L = E + 6 * 3600, Vmin = S + 3600, Vmax = S + 7200;
     var J = jornada(data), Fj = V !== undefined ? V + J - (S - E) : null;
     var trab = F !== undefined ? (S - E) + (F - V) : null;
@@ -517,16 +478,16 @@
     kp.forEach(function (k) { var d = el('div'); d.appendChild(el('div', 'k', k[0])); d.appendChild(el('div', 'v' + (k[2] ? ' ' + k[2] : ''), k[1])); kb.appendChild(d); });
 
     var st = $('h-steps'); st.textContent = '';
-    st.appendChild(passo('Entrada', reg(0, 'batida registrada'), hms(E), 'done'));
+    st.appendChild(passo('Entrada', 'batida registrada', hms(E), 'done'));
     if (S === undefined) st.appendChild(passo('Saída para o intervalo', 'até ' + hms(L), '—', 'now'));
-    else st.appendChild(passo('Saída para o intervalo', (S <= L ? 'dentro do limite (' + hms(L) + ')' : 'passou ' + dur(S - L) + ' do limite') + (dia.loc[1] ? LOC : ''), hms(S), S <= L ? 'done' : 'done badstep'));
+    else st.appendChild(passo('Saída para o intervalo', (S <= L ? 'dentro do limite (' + hms(L) + ')' : 'passou ' + dur(S - L) + ' do limite'), hms(S), S <= L ? 'done' : 'done badstep'));
     if (S === undefined) st.appendChild(passo('Volta do intervalo', 'entre 1h e 2h depois da saída', '—', ''));
     else if (V === undefined) st.appendChild(passo('Volta do intervalo', 'entre ' + hms(Vmin) + ' e ' + hms(Vmax), '—', 'now'));
     else { var dv = V - S, ok2 = dv >= 3600 && dv <= 7200;
-      st.appendChild(passo('Volta do intervalo', 'intervalo de ' + dur(dv) + (ok2 ? '' : ' — fora da regra') + (dia.loc[2] ? LOC : ''), hms(V), ok2 ? 'done' : 'done badstep')); }
+      st.appendChild(passo('Volta do intervalo', 'intervalo de ' + dur(dv) + (ok2 ? '' : ' — fora da regra'), hms(V), ok2 ? 'done' : 'done badstep')); }
     if (V === undefined) st.appendChild(passo('Saída do trabalho', 'jornada de ' + dur(J) + ' · horário sai depois da volta', '—', ''));
     else if (F === undefined) st.appendChild(passo('Saída do trabalho', 'sem hora extra · próxima entrada a partir de ' + hms(Fj + DESCANSO) + ' (11h)', hms(Fj), 'now'));
-    else st.appendChild(passo('Saída do trabalho', 'trabalhou ' + dur(trab) + ' · próxima entrada a partir de ' + hms(F + DESCANSO) + ' (11h)' + (dia.loc[3] ? LOC : ''), hms(F), 'done'));
+    else st.appendChild(passo('Saída do trabalho', 'trabalhou ' + dur(trab) + ' · próxima entrada a partir de ' + hms(F + DESCANSO) + ' (11h)', hms(F), 'done'));
 
     // Resumo para compartilhar.
     var r = ['Meu ponto · ' + rotulo, 'Entrada ' + hms(E)];
@@ -536,7 +497,6 @@
     if (V !== undefined) r.push('Volta ' + hms(V) + ' (intervalo de ' + dur(V - S) + ')');
     if (V !== undefined && F === undefined) r.push('Saída sem hora extra: ' + hms(Fj), 'Próxima entrada a partir de ' + hms(Fj + DESCANSO));
     if (F !== undefined) r.push('Saída ' + hms(F) + ' · trabalhou ' + dur(trab) + ' (' + (Math.abs(trab - J) < 60 ? 'jornada certinha' : (trab > J ? '+' : '−') + dur(Math.abs(trab - J))) + ')', 'Próxima entrada a partir de ' + hms(F + DESCANSO));
-    if (dia.loc.indexOf(true) >= 0) r.push('(inclui batida marcada no aparelho)');
     textoResumo = r.join('\n');
   }
   function carregarHoje() {
