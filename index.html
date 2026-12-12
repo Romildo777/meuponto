@@ -46,32 +46,54 @@
   h2 { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--mut); margin:28px 0 10px; }
 
   /* Painel de hoje */
-  .hoje { padding:18px; margin-bottom:22px; position:relative; overflow:hidden; }
-  .hoje::before { content:""; position:absolute; inset:0 0 auto 0; height:4px; background:var(--tone, var(--acc)); }
+  .hoje { padding:0 0 18px; margin-bottom:22px; position:relative; overflow:hidden; }
+  .hoje > :not(.hoje-hero) { margin-left:18px; margin-right:18px; }
+  .hoje-hero { padding:16px 18px 18px; border-bottom:1px solid var(--line);
+    background:radial-gradient(120% 90% at 100% 0%, var(--tone-soft, var(--acc-soft)) 0%, transparent 70%),
+               linear-gradient(180deg, var(--tone-soft, var(--acc-soft)) 0%, var(--card) 100%); }
+  .hoje-hero::before { content:""; position:absolute; inset:0 0 auto 0; height:4px; background:var(--tone, var(--acc)); }
   .hoje-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; }
-  .hoje-head b { font-size:14px; font-weight:600; }
-  .chip { font-size:12px; color:var(--mut); background:var(--sunk); border:1px solid var(--line); padding:3px 10px; border-radius:999px; white-space:nowrap; }
-  .big-lbl { font-size:13px; color:var(--mut); }
-  .big { font:400 40px/1.1 var(--serif); letter-spacing:-.01em; margin:2px 0 4px; }
-  .big small { font-size:20px; color:var(--mut); }
-  .status { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:4px 10px; border-radius:999px;
-    background:var(--tone-soft, var(--acc-soft)); color:var(--tone, var(--acc)); }
-  .status::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
-  .bar { position:relative; height:8px; background:var(--sunk); border:1px solid var(--line); border-radius:999px; margin:16px 0 4px; }
-  .bar i { position:absolute; inset:0 auto 0 0; border-radius:999px; background:var(--tone, var(--acc)); transition:width .6s ease; }
+  .hoje-head b { font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--tone, var(--acc)); }
+  .chip { font-size:12px; color:var(--mut); background:var(--card); border:1px solid var(--line); padding:3px 10px; border-radius:999px; white-space:nowrap; }
+  .big-lbl { font-size:13.5px; color:var(--mut); }
+  .big { font:400 56px/1 var(--serif); letter-spacing:-.025em; margin:6px 0 10px; color:var(--fg); }
+  .big small { font-size:.45em; color:var(--mut); letter-spacing:0; margin-left:2px; }
+  .status { display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:600; padding:5px 12px; border-radius:999px;
+    background:var(--card); color:var(--tone, var(--acc)); border:1px solid var(--tone-soft, var(--acc-soft)); }
+  .status::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; animation:pulso 2s ease-in-out infinite; }
+  @keyframes pulso { 50% { box-shadow:0 0 0 4px var(--tone-soft, var(--acc-soft)); } }
+  .bar { position:relative; height:10px; background:var(--card); border:1px solid var(--line); border-radius:999px; margin:18px 0 6px; }
+  .bar i { position:absolute; inset:0 auto 0 0; border-radius:999px; transition:width .6s ease;
+    background:linear-gradient(90deg, var(--tone-soft, var(--acc-soft)), var(--tone, var(--acc))); }
+  .bar i::after { content:""; position:absolute; right:-6px; top:50%; width:14px; height:14px; border-radius:50%; transform:translateY(-50%);
+    background:var(--card); border:3px solid var(--tone, var(--acc)); box-sizing:border-box; }
   .bar .mark { position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--mut); opacity:.5; border-radius:1px; }
   .bar-legend { display:flex; justify-content:space-between; font-size:11px; color:var(--mut); }
-  .steps { list-style:none; margin:16px 0 0; padding:0; border-top:1px solid var(--line); }
-  .steps li { display:grid; grid-template-columns:22px 1fr auto; gap:10px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); }
-  .steps li:last-child { border-bottom:0; padding-bottom:0; }
-  .dot { width:18px; height:18px; border-radius:50%; border:2px solid var(--line); display:grid; place-items:center; font-size:11px; color:#fff; }
+  .kpis { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-top:16px; }
+  .kpis > div { background:var(--sunk); border:1px solid var(--line); border-radius:14px; padding:10px 11px; min-width:0; }
+  .kpis .k { font-size:11.5px; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .kpis .v { font:400 21px/1.2 var(--serif); margin-top:3px; white-space:nowrap; }
+  .kpis .v.ok { color:var(--ok); } .kpis .v.warn { color:var(--warn); } .kpis .v.bad { color:var(--bad); }
+  .steps { list-style:none; margin:14px 0 0; padding:0; }
+  .steps li { display:grid; grid-template-columns:26px 1fr auto; gap:10px; align-items:center; padding:10px 0; position:relative; }
+  .steps li:not(:last-child)::before { content:""; position:absolute; left:12px; top:calc(50% + 13px); height:calc(100% - 26px); width:2px;
+    background:var(--line); border-radius:1px; }
+  .steps li.done:not(:last-child)::before { background:var(--ok); opacity:.45; }
+  .steps li:last-child { padding-bottom:0; }
+  .dot { width:26px; height:26px; border-radius:50%; border:2px solid var(--line); background:var(--card); display:grid; place-items:center;
+    font-size:12px; font-weight:700; color:#fff; position:relative; z-index:1; }
   .done .dot { background:var(--ok); border-color:var(--ok); }
   .done.badstep .dot { background:var(--bad); border-color:var(--bad); }
-  .now .dot { border-color:var(--tone, var(--acc)); box-shadow:0 0 0 4px var(--tone-soft, var(--acc-soft)); }
+  .now .dot { border-color:var(--tone, var(--acc)); box-shadow:0 0 0 5px var(--tone-soft, var(--acc-soft)); }
+  .now .dot::after { content:""; width:8px; height:8px; border-radius:50%; background:var(--tone, var(--acc)); }
+  .now .step-t { color:var(--tone, var(--acc)); font-weight:600; }
   .step-t { font-size:14px; font-weight:500; }
   .step-d { font-size:12px; color:var(--mut); }
-  .step-h { font:400 18px var(--serif); text-align:right; }
+  .step-h { font:400 19px var(--serif); text-align:right; }
+  .step-h small { font-size:.62em; color:var(--mut); }
   .done.badstep .step-d { color:var(--bad); }
+  @media (prefers-color-scheme: dark) { .dot { color:#121416; } }
+  @media (max-width:370px) { .kpis .v { font-size:17px; } .kpis > div { padding:9px 8px; } }
   .duo { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-top:16px; }
   .duo > div { background:var(--sunk); border:1px solid var(--line); border-radius:14px; padding:10px; min-width:0; }
   .duo .q { font-size:11.5px; color:var(--mut); }
@@ -128,7 +150,8 @@
   label.lem { display:flex; gap:8px; justify-content:center; align-items:center; font-size:13px; color:var(--mut); margin-top:12px; }
   label.lem input { accent-color:var(--acc); }
   @media (max-width:520px) { th, td { padding-left:6px; padding-right:6px; } table { font-size:13px; } th { font-size:10.5px; letter-spacing:.02em; } .tag { padding:2px 6px; font-size:12px; } }
-  @media (max-width:370px) { .val { font-size:22px; } .big { font-size:34px; } .hero .money { font-size:36px; } }
+  @media (max-width:370px) { .val { font-size:22px; } .big { font-size:44px; } .hero .money { font-size:36px; } }
+  @media (prefers-reduced-motion: reduce) { .status::before { animation:none; } .bar i { transition:none; } }
 </style>
 </head>
 <body>
@@ -154,12 +177,15 @@
     </header>
 
     <section id="hoje" class="card hoje" hidden aria-live="polite">
-      <div class="hoje-head"><b id="h-dia">Hoje</b><span class="chip num" id="h-atual"></span></div>
-      <div class="big-lbl" id="h-lbl"></div>
-      <div class="big num" id="h-big"></div>
-      <span class="status num" id="h-status"></span>
-      <div class="bar" id="h-bar"><i id="h-fill"></i></div>
-      <div class="bar-legend num" id="h-legend"></div>
+      <div class="hoje-hero">
+        <div class="hoje-head"><b id="h-dia">Hoje</b><span class="chip num" id="h-atual"></span></div>
+        <div class="big-lbl" id="h-lbl"></div>
+        <div class="big num" id="h-big"></div>
+        <span class="status num" id="h-status"></span>
+        <div class="bar" id="h-bar"><i id="h-fill"></i></div>
+        <div class="bar-legend num" id="h-legend"></div>
+      </div>
+      <div class="kpis num" id="h-kpis" hidden></div>
       <div class="duo num" id="h-duo" hidden></div>
       <ul class="steps" id="h-steps"></ul>
       <p class="hoje-nota">Saída para o intervalo: no máximo 6h depois da entrada. Intervalo: de 1h a 2h. As batidas chegam por e-mail e são conferidas de hora em hora.</p>
@@ -229,6 +255,12 @@
   }
 
   function txt(id, v) { $(id).textContent = v; }
+  // "23:54:29" vira 23:54 com os segundos menores.
+  function horaEl(node, v) {
+    node.textContent = ''; var m = /^(\d\d:\d\d)(:\d\d)$/.exec(v || '');
+    if (!m) { node.textContent = v; return node; }
+    node.appendChild(document.createTextNode(m[1])); node.appendChild(el('small', '', m[2])); return node;
+  }
   function el(tag, cls, t) { var e = document.createElement(tag); if (cls) e.className = cls; if (t != null) e.textContent = t; return e; }
 
   function mostrar(mesId) {
@@ -279,7 +311,7 @@
     var li = el('li', estado || '');
     li.appendChild(el('span', 'dot', estado && estado.indexOf('done') === 0 ? (estado.indexOf('badstep') > 0 ? '!' : '✓') : ''));
     var mid = el('div'); mid.appendChild(el('div', 'step-t', titulo)); mid.appendChild(el('div', 'step-d num', detalhe));
-    li.appendChild(mid); li.appendChild(el('div', 'step-h num', hora));
+    li.appendChild(mid); li.appendChild(horaEl(el('div', 'step-h num'), hora));
     return li;
   }
   var TRAJETO = 13 * 60; // de casa até o trabalho
@@ -309,7 +341,7 @@
     box.hidden = false;
     txt('h-dia', 'Hoje · ' + SEMANA[dow] + ' ' + ag.data.slice(8, 10) + '/' + ag.data.slice(5, 7));
     txt('h-atual', 'trajeto de 13 min');
-    $('h-bar').hidden = true; $('h-legend').hidden = true; $('h-duo').hidden = true;
+    $('h-bar').hidden = true; $('h-legend').hidden = true; $('h-duo').hidden = true; $('h-kpis').hidden = true;
     var st = $('h-steps'); st.textContent = '';
     if (p.alvo === null) {
       tom('warn'); txt('h-lbl', 'Entrada de sábado'); txt('h-big', '—');
@@ -324,7 +356,7 @@
     else { status = 'passou de ' + hms(ate) + ' — se já bateu, o e-mail não chegou'; t = 'bad'; }
     tom(t);
     txt('h-lbl', dow === 6 ? 'Saia de casa às (não antes)' : 'Saia de casa até');
-    txt('h-big', hms(sair)); txt('h-status', status);
+    horaEl($('h-big'), hms(sair)); txt('h-status', status);
     var det = dow === 6 ? 'a partir de ' + hms(p.alvo) + ' (11h depois da saída às ' + p.saidaOntem + ')'
       : (p.max ? 'às ' + hms(p.alvo) + ', no máximo ' + hms(p.max) : 'às ' + hms(p.alvo)) + (p.R !== null && p.R === p.alvo ? ' (11h de descanso)' : '');
     st.appendChild(passo('Sair de casa', '13 min até o trabalho' + (p.max ? ' · no máximo ' + hms(p.max - TRAJETO) : ''), hms(sair), 'now'));
@@ -381,7 +413,7 @@
       pct = 1; legenda = [hms(E).slice(0, 5) + ' entrada', hms(F).slice(0, 5) + ' saída'];
     }
     tom(t);
-    txt('h-lbl', lbl); txt('h-big', big); txt('h-status', status);
+    txt('h-lbl', lbl); horaEl($('h-big'), big); txt('h-status', status);
     $('h-fill').style.width = Math.max(2, Math.min(100, pct * 100)) + '%';
     var bar = $('h-bar'); Array.prototype.slice.call(bar.querySelectorAll('.mark')).forEach(function (m) { m.remove(); });
     if (marca) { var mk = el('span', 'mark'); mk.style.left = (marca * 100) + '%'; bar.appendChild(mk); }
@@ -406,6 +438,15 @@
         duo.appendChild(d);
       });
     }
+
+    // Números do dia, atualizados a cada segundo.
+    var kp;
+    if (S === undefined) kp = [['Trabalhado', dur(agora - E)], ['Até o intervalo', agora < L ? dur(L - agora) : 'passou', agora < L ? (L - agora <= 3600 ? 'warn' : '') : 'bad'], ['Jornada', dur(J)]];
+    else if (V === undefined) kp = [['Trabalhado', dur(S - E)], ['No intervalo', dur(agora - S), agora - S > 7200 ? 'bad' : agora - S >= 3600 ? 'ok' : ''], ['Falta', dur(J - (S - E))]];
+    else if (F === undefined) kp = [['Trabalhado', dur(Math.min(J, (S - E) + (agora - V)))], agora < Fj ? ['Falta', dur(Fj - agora), Fj - agora <= 15 * 60 ? 'warn' : ''] : ['A mais', dur(agora - Fj), 'bad'], ['Intervalo', dur(V - S), V - S >= 3600 && V - S <= 7200 ? 'ok' : 'bad']];
+    else kp = [['Saldo', (trab - J >= 0 ? '+' : '−') + dur(Math.abs(trab - J)), Math.abs(trab - J) < 60 ? 'ok' : trab > J ? 'warn' : 'bad'], ['Intervalo', dur(V - S)], ['Próx. entrada', hms(F + DESCANSO).slice(0, 5)]];
+    var kb = $('h-kpis'); kb.textContent = ''; kb.hidden = false;
+    kp.forEach(function (k) { var d = el('div'); d.appendChild(el('div', 'k', k[0])); d.appendChild(el('div', 'v' + (k[2] ? ' ' + k[2] : ''), k[1])); kb.appendChild(d); });
 
     var st = $('h-steps'); st.textContent = '';
     st.appendChild(passo('Entrada', 'batida registrada', hms(E), 'done'));
