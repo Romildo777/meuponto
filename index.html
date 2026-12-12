@@ -114,6 +114,22 @@
   .acoes-sub { display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:20px; margin-top:8px; }
   .aviso { font-size:13px; font-weight:600; color:var(--ok); margin-left:auto; }
 
+  /* Atualizar agora */
+  .sync { display:flex; align-items:center; gap:12px; padding:12px 12px 12px 16px; margin-bottom:14px; }
+  .sync-txt { flex:1 1 auto; min-width:0; font-size:13px; color:var(--mut); }
+  .sync-txt.ok { color:var(--ok); font-weight:600; } .sync-txt.bad { color:var(--bad); font-weight:600; } .sync-txt.run { color:var(--acc); font-weight:600; }
+  .btn.pri { flex:0 0 auto; border:0; background:var(--acc); color:var(--card); padding:11px 15px; font-size:14px; }
+  .btn.pri[disabled] { filter:saturate(.4) opacity(.7); cursor:default; transform:none; }
+  .btn.pri svg { flex:0 0 auto; }
+  .btn.pri.girando svg { animation:girar 1s linear infinite; }
+  @keyframes girar { to { transform:rotate(360deg); } }
+  .sync-cfg { margin:-4px 0 14px; padding:14px 16px; }
+  .sync-cfg p { font-size:13px; color:var(--mut); margin:0 0 10px; }
+  .sync-cfg .linha { display:flex; gap:8px; }
+  .sync-cfg input { flex:1 1 auto; min-width:0; font:14px var(--sans); padding:11px 12px; border-radius:12px; border:1px solid var(--line); background:var(--sunk); color:var(--fg); outline:none; }
+  .sync-cfg input:focus { border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-soft); }
+  @media (prefers-reduced-motion: reduce) { .btn.pri.girando svg { animation:none; } }
+
 
   /* Resumo do mês */
   .hero { padding:20px; display:grid; gap:6px; }
@@ -184,6 +200,18 @@
       </div>
       <div class="pill-select"><select id="mes" aria-label="Mês"></select></div>
     </header>
+
+    <section class="card sync">
+      <span class="sync-txt" id="s-txt" role="status" aria-live="polite">Atualiza sozinho de hora em hora.</span>
+      <button type="button" class="btn pri" id="s-btn"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Atualizar agora</span></button>
+    </section>
+    <form class="card sync-cfg" id="s-cfg" hidden>
+      <p id="s-cfg-msg">Para o botão funcionar, cole aqui a chave do GitHub (só precisa fazer isso uma vez neste aparelho).</p>
+      <div class="linha">
+        <input id="s-chave" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Chave do GitHub">
+        <button type="submit" class="btn pri">Salvar</button>
+      </div>
+    </form>
 
     <section id="hoje" class="card hoje" hidden aria-live="polite">
       <div class="hoje-hero">
@@ -570,11 +598,105 @@
     carregarHoje();
     $('login').hidden = true; $('app').hidden = false;
     txt('atualizado', d.atualizado);
-    var sel = $('mes'); sel.textContent = '';
+    var sel = $('mes'), antes = sel.value; sel.textContent = '';
     d.meses.forEach(function (m) { var o = document.createElement('option'); o.value = m.mes; o.textContent = m.nome; sel.appendChild(o); });
     sel.onchange = function () { mostrar(sel.value); };
-    mostrar(d.meses.length ? d.meses[0].mes : null);
+    var manter = d.meses.some(function (m) { return m.mes === antes; });
+    sel.value = manter ? antes : (d.meses.length ? d.meses[0].mes : '');
+    mostrar(manter ? antes : (d.meses.length ? d.meses[0].mes : null));
   }
+
+  // ---- Botão "Atualizar agora" ----
+  // Dispara o workflow "Atualizar agora" no GitHub, que chama a tarefa do Claude
+  // (lê o Gmail e publica hoje.js / data.js). Depois a página fica conferindo
+  // os arquivos até os dados novos chegarem.
+  var CHAVE_GH = 'meuponto-gh';
+  var REPO = 'Romildo777/meuponto', WORKFLOW = 'atualizar.yml';
+  var ESPERA_MAX = 8 * 60 * 1000, PASSO = 20 * 1000;
+  var buscando = false;
+
+  function sTxt(msg, cls) { var e = $('s-txt'); e.textContent = msg; e.className = 'sync-txt' + (cls ? ' ' + cls : ''); }
+  function sBtn(rodando) { var b = $('s-btn'); b.disabled = rodando; b.classList.toggle('girando', rodando); }
+  function chaveGh() { try { return localStorage.getItem(CHAVE_GH); } catch (x) { return null; } }
+  function horaAgora() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+
+  function pedirChave(msg) {
+    txt('s-cfg-msg', msg || 'Para o botão funcionar, cole aqui a chave do GitHub (só precisa fazer isso uma vez neste aparelho).');
+    $('s-cfg').hidden = false; $('s-chave').focus();
+  }
+
+  // Baixa de novo um arquivo .js (hoje.js ou data.js) sem cache e devolve o pacote que ele define.
+  function baixar(arquivo, global) {
+    return new Promise(function (ok) {
+      var s = document.createElement('script');
+      s.src = arquivo + '?t=' + Date.now();
+      s.onload = function () { s.remove(); ok(window[global] || null); };
+      s.onerror = function () { s.remove(); ok(null); };
+      document.head.appendChild(s);
+    });
+  }
+  function assinatura(p) { return p ? p.iv + p.ct.length : ''; }
+
+  function conferir(antesHoje, antesDados, inicio) {
+    return Promise.all([baixar('hoje.js', 'HOJE'), baixar('data.js', 'PONTO')]).then(function (r) {
+      var mudouHoje = r[0] && assinatura(r[0]) !== antesHoje, mudouDados = r[1] && assinatura(r[1]) !== antesDados;
+      var tarefas = [];
+      if (mudouHoje) tarefas.push(abrir(senhaAtual, r[0]).then(function (h) { hoje = h; pintarHoje(); }));
+      if (mudouDados) tarefas.push(abrir(senhaAtual, r[1]).then(function (d) { iniciar(d); }));
+      if (tarefas.length) {
+        return Promise.all(tarefas).then(function () { buscando = false; sBtn(false); sTxt('Atualizado às ' + horaAgora() + '.', 'ok'); });
+      }
+      if (Date.now() - inicio > ESPERA_MAX) {
+        buscando = false; sBtn(false);
+        sTxt('Tudo em dia: nenhuma batida nova chegou. Se bateu agora, o e-mail pode demorar uns minutos.', '');
+        return;
+      }
+      setTimeout(function () { conferir(antesHoje, antesDados, inicio); }, PASSO);
+    });
+  }
+
+  function atualizarAgora() {
+    if (buscando || !senhaAtual) return;
+    var chave = chaveGh();
+    if (!chave) { pedirChave(); return; }
+    buscando = true; sBtn(true); sTxt('Pedindo a atualização…', 'run');
+    var antesHoje = assinatura(window.HOJE), antesDados = assinatura(window.PONTO);
+    fetch('https://api.github.com/repos/' + REPO + '/actions/workflows/' + WORKFLOW + '/dispatches', {
+      method: 'POST',
+      headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + chave, 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: 'main' })
+    }).then(function (resp) {
+      if (resp.status === 204) {
+        sTxt('Lendo seus e-mails de ponto… leva de 2 a 4 minutos. Pode deixar a página aberta.', 'run');
+        var inicio = Date.now();
+        setTimeout(function () { conferir(antesHoje, antesDados, inicio); }, 60 * 1000);
+        return;
+      }
+      buscando = false; sBtn(false);
+      if (resp.status === 401 || resp.status === 403) {
+        try { localStorage.removeItem(CHAVE_GH); } catch (x) {}
+        sTxt('A chave do GitHub não funcionou.', 'bad');
+        pedirChave('A chave do GitHub foi recusada (vencida ou sem permissão de Actions). Cole uma chave nova.');
+      } else if (resp.status === 404) {
+        sTxt('O GitHub não achou o botão (chave sem acesso ao repositório meuponto?).', 'bad');
+      } else {
+        sTxt('O GitHub recusou o pedido (erro ' + resp.status + '). Tente de novo daqui a pouco.', 'bad');
+      }
+    }).catch(function () {
+      buscando = false; sBtn(false);
+      sTxt('Sem internet ou GitHub fora do ar. Tente de novo.', 'bad');
+    });
+  }
+
+  $('s-btn').addEventListener('click', atualizarAgora);
+  $('s-cfg').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = $('s-chave').value.trim();
+    if (!v) return;
+    try { localStorage.setItem(CHAVE_GH, v); } catch (x) { sTxt('Este navegador não deixou guardar a chave.', 'bad'); return; }
+    $('s-chave').value = ''; $('s-cfg').hidden = true;
+    atualizarAgora();
+  });
 
   function pedirSenha(msg) {
     $('app').hidden = true; $('login').hidden = false; txt('erro', msg || '');
@@ -592,7 +714,7 @@
   });
 
   $('sair').addEventListener('click', function () {
-    try { localStorage.removeItem(CHAVE); } catch (x) {}
+    try { localStorage.removeItem(CHAVE); localStorage.removeItem(CHAVE_GH); } catch (x) {}
     $('senha').value = ''; senhaAtual = null; hoje = null; $('hoje').hidden = true; pedirSenha('');
   });
 

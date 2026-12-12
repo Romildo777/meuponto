@@ -1,0 +1,44 @@
+name: Atualizar agora
+
+# Disparado pelo botão "Atualizar agora" do site.
+# Chama a tarefa agendada do Claude que lê o Gmail e atualiza hoje.js / data.js.
+# Precisa de:
+#   - secret ROTINA_TOKEN: a chave de API da tarefa "Atualizar ponto agora" (gerada no Claude)
+#   - variable ROTINA_ID: o id da tarefa (trig_...)
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: atualizar-agora
+  cancel-in-progress: false
+
+jobs:
+  disparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Disparar a tarefa do Claude
+        env:
+          ROTINA_TOKEN: ${{ secrets.ROTINA_TOKEN }}
+          ROTINA_ID: ${{ vars.ROTINA_ID }}
+        run: |
+          if [ -z "$ROTINA_TOKEN" ] || [ -z "$ROTINA_ID" ]; then
+            echo "::error::Falta configurar o secret ROTINA_TOKEN ou a variable ROTINA_ID."
+            exit 1
+          fi
+          code=$(curl -sS -o resposta.txt -w '%{http_code}' -X POST \
+            "https://api.anthropic.com/v1/claude_code/routines/${ROTINA_ID}/fire" \
+            -H "Authorization: Bearer ${ROTINA_TOKEN}" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            -d '{"text": "Disparo pelo botão Atualizar agora do site."}')
+          echo "HTTP $code"
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            echo "::error::A tarefa do Claude recusou o disparo (HTTP $code)."
+            head -c 500 resposta.txt; echo
+            exit 1
+          fi
+          echo "Tarefa disparada."
