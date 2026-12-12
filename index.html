@@ -284,6 +284,8 @@
   }
   var TRAJETO = 13 * 60; // de casa até o trabalho
   var DESCANSO = 11 * 3600; // entre o fim de um turno e o início do outro
+  // Jornada diária (EC 141/2026): 8h48 até 15/12/2026, 8h24 até 15/12/2027, depois 8h.
+  function jornada(data) { return data < '2026-12-16' ? 8 * 3600 + 48 * 60 : data < '2027-12-16' ? 8 * 3600 + 24 * 60 : 8 * 3600; }
   // Horário de entrada: ter–qui 13:00 (máx. 13:30), sex 14:00, sáb = 11h depois da saída de sexta.
   // Até 15/12/2026 a folga era só domingo: a segunda 14/12/2026 é dia de trabalho (como ter–qui).
   var SEGUNDAS_DE_TRABALHO = ['2026-12-14'];
@@ -343,8 +345,13 @@
     txt('h-dia', 'Hoje · ' + SEMANA[dd.getUTCDay()] + ' ' + hoje.data.slice(8, 10) + '/' + hoje.data.slice(5, 7));
     txt('h-atual', 'batidas até ' + hoje.atualizado.slice(-5));
 
-    var b = hoje.batidas.map(seg), E = b[0], S = b[1], V = b[2];
+    var b = hoje.batidas.map(seg), E = b[0], S = b[1], V = b[2], F = b[3];
+    // Batidas depois da meia-noite pertencem ao mesmo turno.
+    for (var i = 1; i < b.length; i++) if (b[i] < b[i - 1]) { b[i] += 86400; }
+    S = b[1]; V = b[2]; F = b[3];
     var L = E + 6 * 3600, Vmin = S + 3600, Vmax = S + 7200;
+    var J = jornada(hoje.data), Fj = V !== undefined ? V + J - (S - E) : null;
+    var trab = F !== undefined ? (S - E) + (F - V) : null;
     var lbl, big, status, t, pct, marca = null, legenda;
 
     if (S === undefined) {
@@ -360,11 +367,18 @@
       else if (agora <= Vmax) { lbl = 'Volte do intervalo até'; big = hms(Vmax); status = 'saia agora — faltam ' + dur(Vmax - agora); t = 'bad'; }
       else { lbl = 'Volta do intervalo — limite era'; big = hms(Vmax); status = 'passou há ' + dur(agora - Vmax) + ' — se já voltou, o e-mail não chegou'; t = 'bad'; }
       pct = (agora - S) / 7200; marca = 0.5; legenda = [hms(S).slice(0, 5) + ' saída', '1h · ' + hms(Vmin).slice(0, 5), '2h · ' + hms(Vmax).slice(0, 5)];
+    } else if (F === undefined) {
+      // Saída do trabalho que fecha a jornada sem hora extra.
+      lbl = 'Saia do trabalho às (sem hora extra)'; big = hms(Fj);
+      if (agora < Fj) { status = 'faltam ' + dur(Fj - agora) + ' · jornada de ' + dur(J); t = Fj - agora <= 15 * 60 ? 'warn' : 'acc'; }
+      else { status = 'jornada completa há ' + dur(agora - Fj) + ' — o que passar conta como hora a mais'; t = 'bad'; }
+      pct = (agora - V) / Math.max(1, Fj - V); legenda = [hms(V).slice(0, 5) + ' volta', hms(Fj).slice(0, 5) + ' saída'];
     } else {
-      var d = V - S, okv = d >= 3600 && d <= 7200;
-      lbl = 'Intervalo concluído'; big = dur(d);
-      status = okv ? 'dentro da regra de 1h a 2h' : 'fora da regra de 1h a 2h'; t = okv ? 'ok' : 'bad';
-      pct = d / 7200; marca = 0.5; legenda = [hms(S).slice(0, 5) + ' saída', '1h', '2h'];
+      var sd = trab - J;
+      lbl = 'Dia encerrado'; big = dur(trab);
+      status = Math.abs(sd) < 60 ? 'jornada certinha' : sd > 0 ? dur(sd) + ' a mais que a jornada' : dur(-sd) + ' a menos que a jornada';
+      t = sd > 60 ? 'warn' : 'ok';
+      pct = 1; legenda = [hms(E).slice(0, 5) + ' entrada', hms(F).slice(0, 5) + ' saída'];
     }
     tom(t);
     txt('h-lbl', lbl); txt('h-big', big); txt('h-status', status);
@@ -401,6 +415,9 @@
     else if (V === undefined) st.appendChild(passo('Volta do intervalo', 'entre ' + hms(Vmin) + ' e ' + hms(Vmax), '—', 'now'));
     else { var dv = V - S, ok2 = dv >= 3600 && dv <= 7200;
       st.appendChild(passo('Volta do intervalo', 'intervalo de ' + dur(dv) + (ok2 ? '' : ' — fora da regra'), hms(V), ok2 ? 'done' : 'done badstep')); }
+    if (V === undefined) st.appendChild(passo('Saída do trabalho', 'jornada de ' + dur(J) + ' · horário sai depois da volta', '—', ''));
+    else if (F === undefined) st.appendChild(passo('Saída do trabalho', 'sem hora extra · próxima entrada a partir de ' + hms(Fj + DESCANSO) + ' (11h)', hms(Fj), 'now'));
+    else st.appendChild(passo('Saída do trabalho', 'trabalhou ' + dur(trab) + ' · próxima entrada a partir de ' + hms(F + DESCANSO) + ' (11h)', hms(F), 'done'));
   }
   function carregarHoje() {
     if (!senhaAtual) return;
