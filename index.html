@@ -313,7 +313,7 @@
   function hms(s) { s = ((s % 86400) + 86400) % 86400; var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (x < 10 ? '0' : '') + x; }
   function dur(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
-    return h ? h + 'h' + (m < 10 ? '0' : '') + m : (m ? m + ' min' : s + ' s'); }
+    return h ? h + 'h' + (m ? (m < 10 ? '0' : '') + m : '') : (m ? m + ' min' : s + ' s'); }
   function agoraBR() { // Brasília = UTC-3 (sem horário de verão)
     var d = new Date(Date.now() - 3 * 3600 * 1000);
     return { data: d.toISOString().slice(0, 10), s: d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds() };
@@ -329,8 +329,15 @@
   }
   var TRAJETO = 13 * 60; // de casa até o trabalho
   var DESCANSO = 11 * 3600; // entre o fim de um turno e o início do outro
-  // Jornada diária (EC 141/2026): 8h48 até 15/12/2026, 8h24 até 15/12/2027, depois 8h.
-  function jornada(data) { return data < '2026-12-16' ? 8 * 3600 + 48 * 60 : data < '2027-12-16' ? 8 * 3600 + 24 * 60 : 8 * 3600; }
+  // Jornada diária (EC 141/2026): 8h48 até 15/12/2026 (sábado: 4h, sem intervalo), 8h24 até 15/12/2027, depois 8h.
+  function jornada(data) {
+    if (data < '2026-12-16') return new Date(data + 'T12:00:00Z').getUTCDay() === 6 ? 4 * 3600 : 8 * 3600 + 48 * 60;
+    return data < '2027-12-16' ? 8 * 3600 + 24 * 60 : 8 * 3600;
+  }
+  var SEM_INTERVALO = 4 * 3600; // jornada de até 4h não tem intervalo
+  function folgaAmanha(data) { return new Date(data + 'T12:00:00Z').getUTCDay() === 6; } // domingo é sempre folga
+  function proxEntrada(data, fim) { return folgaAmanha(data) ? 'amanhã é folga (domingo)' : 'próxima entrada a partir de ' + hms(fim + DESCANSO) + ' (11h)'; }
+  function proxKpi(data, fim) { return folgaAmanha(data) ? ['Amanhã', 'folga', 'ok'] : ['Próx. entrada', hms(fim + DESCANSO).slice(0, 5)]; }
   // Horário de entrada: ter–qui 13:00 (máx. 13:30), sex 14:00, sáb = 11h depois da saída de sexta.
   // Até 15/12/2026 a folga era só domingo: a segunda 14/12/2026 é dia de trabalho (como ter–qui).
   var SEGUNDAS_DE_TRABALHO = ['2026-12-14'];
@@ -342,6 +349,12 @@
     if (dados && dados.ultima_saida && dados.ultima_saida_dia === ontem) {
       var t = Date.parse(dados.ultima_saida + 'Z'), zero = Date.parse(data + 'T00:00:00Z');
       p.R = Math.round((t - zero) / 1000) + DESCANSO; p.saidaOntem = dados.ultima_saida.slice(11);
+    }
+    // Se o resumo ainda não tem a saída de ontem, usa as batidas do painel (hoje.js).
+    if (hoje && hoje.data === ontem && hoje.batidas && hoje.batidas.length >= 2) {
+      var bo = hoje.batidas.map(seg).map(function (x) { return x < 6 * 3600 ? x + 86400 : x; }).sort(function (a, b) { return a - b; });
+      var fim = bo[bo.length - 1] - 86400 + DESCANSO; // em segundos desde a meia-noite de hoje
+      if (p.R === null || fim > p.R) { p.R = fim; p.saidaOntem = hms(bo[bo.length - 1]); }
     }
     if (dow === 6) { p.alvo = p.R; p.max = null; }
     else if (p.R !== null && p.R > p.alvo) p.alvo = p.R;
@@ -397,8 +410,41 @@
       : (p.max ? 'às ' + hms(p.alvo) + ', no máximo ' + hms(p.max) : 'às ' + hms(p.alvo)) + (p.R !== null && p.R === p.alvo ? ' (11h de descanso)' : '');
     st.appendChild(passo('Sair de casa', '13 min até o trabalho' + (p.max ? ' · no máximo ' + hms(p.max - TRAJETO) : ''), hms(sair), 'now'));
     st.appendChild(passo('Entrada', det, hms(p.alvo), ''));
-    st.appendChild(passo('Saída para o intervalo', 'até 6h depois da entrada', '—', ''));
+    if (jornada(ag.data) <= SEM_INTERVALO) st.appendChild(passo('Saída do trabalho', 'jornada de ' + dur(jornada(ag.data)) + ', sem intervalo', '—', ''));
+    else st.appendChild(passo('Saída para o intervalo', 'até 6h depois da entrada', '—', ''));
     if (p.max && p.R !== null && p.R > p.max) st.appendChild(passo('Atenção', '11h de descanso só fecham às ' + hms(p.R), '!', 'done badstep'));
+  }
+  // Dia de jornada curta (sábado de 4h até 15/12/2026): entrada e saída, sem intervalo.
+  function pintarCurto(b, data, rotulo, agora, J) {
+    var E = b[0], F = b.length >= 2 ? b[b.length - 1] : undefined, Fj = E + J, lbl, big, status, t, pct, legenda, kp;
+    if (F === undefined) {
+      lbl = 'Saia do trabalho às (sem hora extra)'; big = hms(Fj);
+      if (agora < Fj) { status = 'faltam ' + dur(Fj - agora) + ' · jornada de ' + dur(J) + ', sem intervalo'; t = Fj - agora <= 15 * 60 ? 'warn' : 'acc'; }
+      else { status = 'jornada completa há ' + dur(agora - Fj) + ' — o que passar conta como hora a mais'; t = 'bad'; }
+      pct = (agora - E) / J; legenda = [hms(E).slice(0, 5) + ' entrada', hms(Fj).slice(0, 5) + ' saída'];
+      kp = [['Trabalhado', dur(Math.min(J, agora - E))], agora < Fj ? ['Falta', dur(Fj - agora), Fj - agora <= 15 * 60 ? 'warn' : ''] : ['A mais', dur(agora - Fj), 'bad'], ['Jornada', dur(J)]];
+    } else {
+      var trab = F - E, sd = trab - J;
+      lbl = 'Dia encerrado'; big = dur(trab);
+      status = Math.abs(sd) < 60 ? 'jornada certinha' : sd > 0 ? dur(sd) + ' a mais que a jornada' : dur(-sd) + ' a menos que a jornada';
+      t = sd > 60 ? 'warn' : 'ok'; pct = 1; legenda = [hms(E).slice(0, 5) + ' entrada', hms(F).slice(0, 5) + ' saída'];
+      kp = [['Saldo', (sd >= 0 ? '+' : '−') + dur(Math.abs(sd)), Math.abs(sd) < 60 ? 'ok' : sd > 0 ? 'warn' : 'bad'], ['Jornada', dur(J)], proxKpi(data, F)];
+    }
+    tom(t); txt('h-lbl', lbl); horaEl($('h-big'), big); txt('h-status', status);
+    $('h-fill').style.width = Math.max(2, Math.min(100, pct * 100)) + '%';
+    Array.prototype.slice.call($('h-bar').querySelectorAll('.mark')).forEach(function (m) { m.remove(); });
+    var lg = $('h-legend'); lg.textContent = ''; legenda.forEach(function (x) { lg.appendChild(el('span', '', x)); });
+    $('h-duo').hidden = true;
+    var kb = $('h-kpis'); kb.textContent = ''; kb.hidden = false;
+    kp.forEach(function (k) { var d = el('div'); d.appendChild(el('div', 'k', k[0])); d.appendChild(el('div', 'v' + (k[2] ? ' ' + k[2] : ''), k[1])); kb.appendChild(d); });
+    var st = $('h-steps'); st.textContent = '';
+    st.appendChild(passo('Entrada', 'batida registrada', hms(E), 'done'));
+    if (F === undefined) st.appendChild(passo('Saída do trabalho', 'sem hora extra · jornada de ' + dur(J) + ', sem intervalo', hms(Fj), 'now'));
+    else st.appendChild(passo('Saída do trabalho', 'trabalhou ' + dur(F - E) + ' · ' + proxEntrada(data, F), hms(F), 'done'));
+    var r = ['Meu ponto · ' + rotulo, 'Entrada ' + hms(E)];
+    if (F === undefined) r.push('Saída sem hora extra: ' + hms(Fj) + ' (jornada de ' + dur(J) + ')');
+    else r.push('Saída ' + hms(F) + ' · trabalhou ' + dur(F - E) + ' (' + (Math.abs(F - E - J) < 60 ? 'jornada certinha' : (F - E > J ? '+' : '−') + dur(Math.abs(F - E - J))) + ')');
+    textoResumo = r.join('\n');
   }
   function pintarHoje() {
     var box = $('hoje'), ag = agoraBR(), tu = turnoAtual(ag), data = tu.data, agora = tu.s;
@@ -410,6 +456,7 @@
     txt('h-dia', 'Hoje · ' + rotulo);
     txt('h-atual', 'batidas até ' + hoje.atualizado.slice(-5));
 
+    if (jornada(data) <= SEM_INTERVALO) { pintarCurto(dia.b, data, rotulo, agora, jornada(data)); return; }
     var b = dia.b, E = b[0], S = b[1], V = b[2], F = b[3];
     var L = E + 6 * 3600, Vmin = S + 3600, Vmax = S + 7200;
     var J = jornada(data), Fj = V !== undefined ? V + J - (S - E) : null;
@@ -474,7 +521,7 @@
     if (S === undefined) kp = [['Trabalhado', dur(agora - E)], ['P/ intervalo', agora < L ? dur(L - agora) : 'passou', agora < L ? (L - agora <= 3600 ? 'warn' : '') : 'bad'], ['Jornada', dur(J)]];
     else if (V === undefined) kp = [['Trabalhado', dur(S - E)], ['No intervalo', dur(agora - S), agora - S > 7200 ? 'bad' : agora - S >= 3600 ? 'ok' : ''], ['Falta', dur(J - (S - E))]];
     else if (F === undefined) kp = [['Trabalhado', dur(Math.min(J, (S - E) + (agora - V)))], agora < Fj ? ['Falta', dur(Fj - agora), Fj - agora <= 15 * 60 ? 'warn' : ''] : ['A mais', dur(agora - Fj), 'bad'], ['Intervalo', dur(V - S), V - S >= 3600 && V - S <= 7200 ? 'ok' : 'bad']];
-    else kp = [['Saldo', (trab - J >= 0 ? '+' : '−') + dur(Math.abs(trab - J)), Math.abs(trab - J) < 60 ? 'ok' : trab > J ? 'warn' : 'bad'], ['Intervalo', dur(V - S)], ['Próx. entrada', hms(F + DESCANSO).slice(0, 5)]];
+    else kp = [['Saldo', (trab - J >= 0 ? '+' : '−') + dur(Math.abs(trab - J)), Math.abs(trab - J) < 60 ? 'ok' : trab > J ? 'warn' : 'bad'], ['Intervalo', dur(V - S)], proxKpi(data, F)];
     var kb = $('h-kpis'); kb.textContent = ''; kb.hidden = false;
     kp.forEach(function (k) { var d = el('div'); d.appendChild(el('div', 'k', k[0])); d.appendChild(el('div', 'v' + (k[2] ? ' ' + k[2] : ''), k[1])); kb.appendChild(d); });
 
@@ -487,8 +534,8 @@
     else { var dv = V - S, ok2 = dv >= 3600 && dv <= 7200;
       st.appendChild(passo('Volta do intervalo', 'intervalo de ' + dur(dv) + (ok2 ? '' : ' — fora da regra'), hms(V), ok2 ? 'done' : 'done badstep')); }
     if (V === undefined) st.appendChild(passo('Saída do trabalho', 'jornada de ' + dur(J) + ' · horário sai depois da volta', '—', ''));
-    else if (F === undefined) st.appendChild(passo('Saída do trabalho', 'sem hora extra · próxima entrada a partir de ' + hms(Fj + DESCANSO) + ' (11h)', hms(Fj), 'now'));
-    else st.appendChild(passo('Saída do trabalho', 'trabalhou ' + dur(trab) + ' · próxima entrada a partir de ' + hms(F + DESCANSO) + ' (11h)', hms(F), 'done'));
+    else if (F === undefined) st.appendChild(passo('Saída do trabalho', 'sem hora extra · ' + proxEntrada(data, Fj), hms(Fj), 'now'));
+    else st.appendChild(passo('Saída do trabalho', 'trabalhou ' + dur(trab) + ' · ' + proxEntrada(data, F), hms(F), 'done'));
 
     // Resumo para compartilhar.
     var r = ['Meu ponto · ' + rotulo, 'Entrada ' + hms(E)];
@@ -496,8 +543,8 @@
     else r.push('Saída p/ intervalo ' + hms(S));
     if (S !== undefined && V === undefined) r.push('Volta entre ' + hms(Vmin) + ' e ' + hms(Vmax));
     if (V !== undefined) r.push('Volta ' + hms(V) + ' (intervalo de ' + dur(V - S) + ')');
-    if (V !== undefined && F === undefined) r.push('Saída sem hora extra: ' + hms(Fj), 'Próxima entrada a partir de ' + hms(Fj + DESCANSO));
-    if (F !== undefined) r.push('Saída ' + hms(F) + ' · trabalhou ' + dur(trab) + ' (' + (Math.abs(trab - J) < 60 ? 'jornada certinha' : (trab > J ? '+' : '−') + dur(Math.abs(trab - J))) + ')', 'Próxima entrada a partir de ' + hms(F + DESCANSO));
+    if (V !== undefined && F === undefined) r.push('Saída sem hora extra: ' + hms(Fj), folgaAmanha(data) ? 'Amanhã é folga' : 'Próxima entrada a partir de ' + hms(Fj + DESCANSO));
+    if (F !== undefined) r.push('Saída ' + hms(F) + ' · trabalhou ' + dur(trab) + ' (' + (Math.abs(trab - J) < 60 ? 'jornada certinha' : (trab > J ? '+' : '−') + dur(Math.abs(trab - J))) + ')', folgaAmanha(data) ? 'Amanhã é folga' : 'Próxima entrada a partir de ' + hms(F + DESCANSO));
     textoResumo = r.join('\n');
   }
   function carregarHoje() {

@@ -87,7 +87,10 @@ def calcular(cfg):
         notr = sum(noturno(a, b) for a, b in segs)
         notred = round(notr * 60 / 52.5)
         p = periodo(data)
-        saldo = round(trab - jornadas[p])
+        jornada = jornadas[p]
+        if p == 0 and wd == 5:  # até 15/12/2026 o sábado é de 4h (folga só no domingo)
+            jornada = minutos(cfg.get("jornada_sabado", "4:00"))
+        saldo = round(trab - jornada)
         if saldo < 0:
             debito -= saldo; extra = 0
         else:
