@@ -4,7 +4,6 @@ name: Atualizar agora
 # Chama a tarefa agendada do Claude que lê o Gmail e atualiza hoje.js / data.js.
 # Precisa de:
 #   - secret ROTINA_TOKEN: a chave de API da tarefa "Atualizar ponto agora" (gerada no Claude)
-#   - variable ROTINA_ID: o id da tarefa (trig_...)
 on:
   workflow_dispatch:
 
@@ -22,10 +21,10 @@ jobs:
       - name: Disparar a tarefa do Claude
         env:
           ROTINA_TOKEN: ${{ secrets.ROTINA_TOKEN }}
-          ROTINA_ID: ${{ vars.ROTINA_ID }}
+          ROTINA_ID: trig_015VdgWKLPVs8AbeBL6pDmoV
         run: |
           if [ -z "$ROTINA_TOKEN" ] || [ -z "$ROTINA_ID" ]; then
-            echo "::error::Falta configurar o secret ROTINA_TOKEN ou a variable ROTINA_ID."
+            echo "::error::Falta configurar o secret ROTINA_TOKEN."
             exit 1
           fi
           code=$(curl -sS -o resposta.txt -w '%{http_code}' -X POST \
