@@ -1,1 +1,1 @@
-window.HOJE = {"salt": "CCdeU35l4CwBj/JUFLgxcQ==", "iv": "rI0JcQjTSeYgfToY", "it": 250000, "ct": "xLSeI29NdarlG+YC2v1n3IY86RZ3MWS2V2R3nfczpRq2MOjNbMQrgkvHJpavHyTUAByHB2Y7GSChoAqTK615KGed/w9r/NboCzg/h9OEu0R4KeGHF9WJiZUoCmougC7ItZ+XR2M="};
+window.HOJE = {"salt": "8ZuuDlOZ29No3IR33gaa6g==", "iv": "TJIPphuijU94Ck3j", "it": 250000, "ct": "ohf72QK6E4Tdce0qjuAQkXkGrjGo5T1d2lUMRF3+Tf9QgCXafMkDf3Sy9FVXIdISX2c6a7Rztml65hSIeYeF0xLNLcUbMYygJ+xHLdQ1Fj5NMsOyC8Jrxky+5c5gqwWtzDERIqvdzKLnhUMV2f/Hi9c="};
