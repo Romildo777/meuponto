@@ -176,7 +176,8 @@
   .vaga dt { color:var(--mut); } .vaga dd { margin:0; }
   .vaga .cuidado { color:var(--warn); font-size:14px; }
   .vaga .ir { display:flex; width:100%; min-height:48px; text-decoration:none; font-size:15px; }
-  .msg { padding:18px; } .msg pre { font:14px/1.55 var(--sans); white-space:pre-wrap; overflow-wrap:anywhere; margin:8px 0 14px; }
+  .vaga .msg { margin:12px 0 0; padding:0; color:var(--fg); font-size:14px; } .vaga .msg summary { padding:10px 0; font-weight:600; cursor:pointer; } .vaga .msg .btn { width:100%; }
+  .msg pre { font:14px/1.55 var(--sans); white-space:pre-wrap; overflow-wrap:anywhere; margin:8px 0 14px; }
   #sair { background:none; border:0; color:var(--mut); font:13px var(--sans); text-decoration:underline; text-underline-offset:3px; padding:0; margin-top:22px; cursor:pointer; }
 
   /* Login */
@@ -321,6 +322,10 @@
       .then(function (key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(p.iv) }, key, b64(p.ct)); })
       .then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); });
   }
+
+  // Usado pela aba Vagas: abre o pacote com a senha já digitada.
+  window.abrirVagas = function (pacote) { return senhaAtual ? abrir(senhaAtual, pacote) : Promise.resolve(null); };
+  function avisarVagas() { window.dispatchEvent(new Event('hashchange')); }
 
   function txt(id, v) { $(id).textContent = v; }
   // "23:54:29" vira 23:54 com os segundos menores.
@@ -736,20 +741,20 @@
     abrir(s).then(function (d) {
       try { if ($('lembrar').checked) localStorage.setItem(CHAVE, s); } catch (x) {}
       senhaAtual = s;
-      iniciar(d);
+      iniciar(d); avisarVagas();
     }).catch(function () { txt('erro', 'Senha errada. Tente de novo.'); });
   });
 
   $('sair').addEventListener('click', function () {
     try { localStorage.removeItem(CHAVE); localStorage.removeItem(CHAVE_GH); } catch (x) {}
-    $('senha').value = ''; senhaAtual = null; hoje = null; $('hoje').hidden = true; pedirSenha('');
+    $('senha').value = ''; senhaAtual = null; hoje = null; $('hoje').hidden = true; $('vg-lista').textContent = ''; $('vg-sub').textContent = ''; pedirSenha('');
   });
 
   if (!window.PONTO) { pedirSenha('Os dados ainda não foram publicados.'); return; }
   if (!window.crypto || !crypto.subtle) { pedirSenha('Este navegador não abre a página. Use o Safari.'); return; }
   var salva = null;
   try { salva = localStorage.getItem(CHAVE); } catch (x) {}
-  if (salva) abrir(salva).then(function (d) { senhaAtual = salva; iniciar(d); }).catch(function () { pedirSenha(''); });
+  if (salva) abrir(salva).then(function (d) { senhaAtual = salva; iniciar(d); avisarVagas(); }).catch(function () { pedirSenha(''); });
   else pedirSenha('');
 })();
 </script>
@@ -762,13 +767,18 @@
   function cartao(v) {
     var c = el('article', 'card vaga'), dl = el('dl');
     c.appendChild(el('h3', '', v.cargo)); c.appendChild(el('div', 'emp', v.empresa)); c.appendChild(el('p', '', v.resumo));
-    [['Tipo', v.tipo], ['Pagamento', v.pagamento], ['Horário', v.horario], ['Publicada', v.publicada], ['Com a IA', v.ia]].forEach(function (x) {
+    [['Tipo', v.tipo], ['Pagamento', v.pagamento], ['Horário', v.horario], ['Publicada', v.publicada], ['Combina', v.combina], ['Com a IA', v.ia]].forEach(function (x) {
       if (x[1]) { dl.appendChild(el('dt', '', x[0])); dl.appendChild(el('dd', '', x[1])); } });
     c.appendChild(dl);
     if (v.atencao) c.appendChild(el('p', 'cuidado', 'Atenção: ' + v.atencao));
     if (/^https:\/\//.test(v.link)) {
       var a = el('a', 'btn pri ir', 'Ver e me inscrever'); a.href = v.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
       a.setAttribute('aria-label', 'Ver e me inscrever: ' + v.cargo); c.appendChild(a);
+    }
+    if (v.mensagem) {
+      var m = el('details', 'msg'), b = el('button', 'btn sec', 'Copiar mensagem'); b.type = 'button';
+      m.appendChild(el('summary', '', 'Mensagem pronta')); m.appendChild(el('pre', '', v.mensagem)); m.appendChild(b); c.appendChild(m);
+      b.onclick = function () { navigator.clipboard.writeText(v.mensagem).then(function () { b.textContent = 'Copiada'; }, function () { b.textContent = 'Não deu: selecione o texto e copie'; }); };
     }
     return c;
   }
@@ -780,15 +790,11 @@
       if (v.vista !== dia) { dia = v.vista; l.appendChild(el('h2', '', 'Encontradas em ' + br(dia))); }
       l.appendChild(cartao(v));
     });
-    if (d.mensagem) {
-      l.appendChild(el('h2', '', 'Mensagem pronta')); var m = el('div', 'card msg'), b = el('button', 'btn sec', 'Copiar mensagem'); b.type = 'button';
-      m.appendChild(el('b', '', 'Para: ' + d.mensagem_para)); m.appendChild(el('pre', '', d.mensagem)); m.appendChild(b); l.appendChild(m);
-      b.onclick = function () { navigator.clipboard.writeText(d.mensagem).then(function () { b.textContent = 'Copiada'; }, function () { b.textContent = 'Não deu: selecione o texto e copie'; }); };
-    }
   }
   function carregar() {
     var s = document.createElement('script'); s.src = 'vagas.js?t=' + Date.now();
-    s.onload = function () { s.remove(); mostrar(window.VAGAS); };
+    s.onload = function () { s.remove(); 
+      window.abrirVagas(window.VAGAS).then(function (d) { if (d) mostrar(d); }).catch(function () { $('vg-sub').textContent = 'Não consegui abrir as vagas. Saia e digite a senha de novo.'; }); };
     s.onerror = function () { s.remove(); $('vg-sub').textContent = 'Não consegui carregar as vagas. Confira a internet e abra a aba de novo.'; };
     document.head.appendChild(s);
   }

@@ -1,3 +1,4 @@
 entrada.json
 *.png
 entrada_vagas.json
+__pycache__/
